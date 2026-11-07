@@ -3,6 +3,12 @@
 
 Automated tests in Python for project Iced Latte -> https://github.com/Sunagatov/Iced-Latte/
 
+<p>
+  <a href="https://buymeacoffee.com/lucky_1uck">
+    <img src="https://img.shields.io/badge/Support_the_project-FFDD00?style=for-the-badge&amp;logo=buymeacoffee&amp;logoColor=black" alt="Support the project" width="260" height="40">
+  </a>
+</p>
+
 ## Instruction
 For running tests should be created configs.py in root directory of format:
 ```Python
@@ -89,3 +95,16 @@ Add new PostgresSQL connection:
 Enjoy!
 
 ![](db_navigator.png)
+
+---
+
+## ☕ Support the project
+
+If Iced Latte QA helps you test or learn, you can support its development.
+
+<p>
+  <a href="https://buymeacoffee.com/lucky_1uck">
+    <img src="https://img.shields.io/badge/Support_the_project-FFDD00?style=for-the-badge&amp;logo=buymeacoffee&amp;logoColor=black" alt="Support the project" width="260" height="40">
+  </a>
+</p>
+
