@@ -1,7 +1,6 @@
 # Iced Latte QA
-[![Total Lines of Code](https://tokei.rs/b1/github/Sunagatov/Iced-Latte-QA?category=lines)](https://github.com/Sunagatov/Iced-Latte-QA)
 
-Automated tests in Python for project Iced Latte -> https://github.com/Sunagatov/Iced-Latte/
+Python API and database checks for the Iced Latte coffee marketplace, with Allure reports and a separate Selenium UI suite.
 
 <p>
   <a href="https://buymeacoffee.com/lucky_1uck">
@@ -9,102 +8,104 @@ Automated tests in Python for project Iced Latte -> https://github.com/Sunagatov
   </a>
 </p>
 
-## Instruction
-For running tests should be created configs.py in root directory of format:
-```Python
-HOST = '<URL:port to app Online-Store>'
-HOST_DB = '<URL to database of service>'
-PORT_DB = '<port to database of service>'
-DB_NAME = '<name database>'
-DB_USER = '<username for connect to database>'
-DB_PASS = '<password for connect to database>'
-DEFAULT_PASSWORD = '<default password for test users>'
-JWT_SECRET = '<default secret for JWT>'
-```
-## Start Local Iced-Latte Backend
+## Coverage areas
 
-```sh
-./start_be.sh
-```
+[API tests](tests) cover authentication, registration, products, users, carts,
+favourites and reviews. The [UI directory](UI) contains browser tests.
 
-or
+**Stack:** Python · pytest · Requests · PostgreSQL/psycopg2 · Allure · Selenium
 
-```sh
-./start_be.sh [tag]
-# for example
-./start_be.sh development-bf1ba24
+## Install
+
+Use a Python virtual environment and the pinned dependencies:
+
+```bash
+python -m venv .venv
+# macOS/Linux:
+source .venv/bin/activate
+# Windows PowerShell instead: .venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 ```
 
-> Notes: 
-> * optional parameter is a tag from the Docker Hub for [BE image](https://hub.docker.com/r/zufarexplainedit/iced-latte-backend/tags), default is the latest tag
-> * it might be necessary to make script executable before the first run `chmod +x ./start_be.sh`
-> * the script will pull the specified version of BE image and start BE, Postgres and Minio
-> * if the tag on DockerHub is different from the latest commit on BE `development` branch, the script will print warning
-> * periodically clean up the system by running [`docker rm`](https://docs.docker.com/engine/reference/commandline/container_rm/)
+## Configure a test environment
 
-Swagger will be available here [http://localhost:8083/api/docs/swagger-ui/index.html](http://localhost:8083/api/docs/swagger-ui/index.html).
+The suite makes real API calls and creates, changes and deletes test data.
+Point it at a dedicated backend and matching test database.
 
-To check the logs use:
+| Configuration location | What to configure |
+| --- | --- |
+| `configs.py` | `HOST`, test-user/mailbox settings, `DEFAULT_PASSWORD` and `JWT_SECRET` |
+| `data/data_for_auth.py` | PostgreSQL fields (`HOST_DB`, `PORT_DB`, `DB_NAME`, `DB_USER`, `DB_PASS`) and SSH-tunnel settings used by fixtures |
+| [tests/conftest.py](tests/conftest.py) | Fixture imports showing which settings a test group requires |
 
-```sh
+Email-registration and recovery tests also need usable test mailboxes and IMAP
+access. Configure local values without publishing credentials.
+
+## Optional local backend
+
+The repository provides a Bash script and Compose file for a backend image,
+PostgreSQL and MinIO. It needs Docker, the legacy `docker-compose` command,
+`curl`, Git and Python 3. Windows users can run it through WSL or a suitable Bash environment.
+
+```bash
+bash start_be.sh
+# Or choose an available backend image tag:
+bash start_be.sh <image-tag>
+```
+
+The script runs `down -v` before starting the stack, deleting the QA stack's
+existing volumes. Use it only with disposable local QA data. It selects a Docker
+Hub tag, so it does not necessarily run the newest backend source commit.
+
+Swagger: `http://localhost:8083/api/docs/swagger-ui/index.html`.
+
+```bash
 docker-compose -f docker-compose.local.yml logs --tail 500
 ```
 
-## Report
-(!) BE SURE TO INSTALL ALLURE -> https://allurereport.org/docs/gettingstarted/installation/
+## Run tests and view reports
 
-To get the Allure report on the local computer, follow these steps in root directory:
+Install the [Allure command-line tool](https://allurereport.org/docs/gettingstarted/installation/)
+separately from the Python plugin.
+
 ```bash
-python -m pytest ./tests --alluredir=allure_report --clean-alluredir
+python -m pytest tests --alluredir=allure_report --clean-alluredir
 allure serve allure_report
 ```
 
-## Pre-commit hooks
-For running pre-commit hooks should be installed pre-commit -> https://pre-commit.com/#install
+Run a smaller group while developing, for example `python -m pytest tests/product`.
+Browser tests under `UI` need their browser/driver setup in addition to the API environment.
+
+## Repository map
+
+- [framework](framework): API clients, assertions, queries and helpers.
+- [data](data): test inputs and environment-specific configuration.
+- [tests](tests): API test cases and fixtures.
+- [UI](UI): Selenium tests.
+
+## Contribution checks
+
 ```bash
 pre-commit install
-```
-To run pre-commit hooks, execute next command before commit:
-```bash
 pre-commit run --all-files
 ```
 
-## Database Navigator
+## Database inspection
 
-> For Ultimate Edition consider using [Database Tools and SQL plugin](https://www.jetbrains.com/help/idea/relational-databases.html)
+Use your IDE's PostgreSQL tools or Database Navigator with the connection values
+from your local QA configuration. The existing [setup screenshot](db_navigator_setup.png)
+and [database-browser screenshot](db_navigator.png) illustrate the interface.
 
-Install Database Navigator Plugin:
+## License
 
-1. double click **Shift**
-2. type **Plugins**
-3. type **Database Navigator** > click **Install**
-4. navigate to **View** > **Tool Windows** > **DB Browser**
-5. click New Connection 
-6. select PostgesSQL
-
-Go to **View** > **Tool Windows** > **DB Browser**.
-
-Add new PostgresSQL connection:
- * Host `127.0.0.1`
- * Database `testdb`
- * User `postgres`
- * Password `postgres`
-
-![](db_navigator_setup.png)
-
-Enjoy!
-
-![](db_navigator.png)
-
----
+See [LICENSE](LICENSE). Backend source: [Iced-Latte](https://github.com/Sunagatov/Iced-Latte).
 
 ## ☕ Support the project
 
-If Iced Latte QA helps you test or learn, you can support its development.
+If this project helps you learn or build, you can support its development.
 
 <p>
   <a href="https://buymeacoffee.com/lucky_1uck">
     <img src="https://img.shields.io/badge/Support_the_project-FFDD00?style=for-the-badge&amp;logo=buymeacoffee&amp;logoColor=black" alt="Support the project" width="260" height="40">
   </a>
 </p>
-
