@@ -1,5 +1,3 @@
-version: '3.9'
-
 networks:
   iced-latte-network-qa:
     name: iced-latte-network-qa

@@ -44,7 +44,7 @@ access. Configure local values without publishing credentials.
 ## Optional local backend
 
 The repository provides a Bash script and Compose file for a backend image,
-PostgreSQL and MinIO. It needs Docker, the legacy `docker-compose` command,
+PostgreSQL and Redis. It needs Docker with the Compose v2 plugin,
 `curl`, Git and Python 3. Windows users can run it through WSL or a suitable Bash environment.
 
 ```bash
@@ -60,7 +60,7 @@ Hub tag, so it does not necessarily run the newest backend source commit.
 Swagger: `http://localhost:8083/api/docs/swagger-ui/index.html`.
 
 ```bash
-docker-compose -f docker-compose.local.yml logs --tail 500
+docker compose -f docker-compose.local.yml logs --tail 500
 ```
 
 ## Run tests and view reports
@@ -99,13 +99,3 @@ and [database-browser screenshot](db_navigator.png) illustrate the interface.
 ## License
 
 See [LICENSE](LICENSE). Backend source: [Iced-Latte](https://github.com/Sunagatov/Iced-Latte).
-
-## ☕ Support the project
-
-If this project helps you learn or build, you can support its development.
-
-<p>
-  <a href="https://buymeacoffee.com/lucky_1uck">
-    <img src="https://img.shields.io/badge/Support_the_project-FFDD00?style=for-the-badge&amp;logo=buymeacoffee&amp;logoColor=black" alt="Support the project" width="260" height="40">
-  </a>
-</p>
