@@ -17,7 +17,7 @@ favourites and reviews. The [UI directory](UI) contains browser tests.
 
 ## Install
 
-Use Python 3.12 in a virtual environment. The Selenium clipboard tests also need a desktop session with a clipboard provider such as `xclip` on Linux.
+Use Python 3.12 in a virtual environment. These pins are for the API suite. The [Selenium suite](UI/README.md) has separate dependencies.
 
 ```bash
 python -m venv .venv
@@ -35,7 +35,7 @@ Point it at a dedicated backend and matching test database.
 | Configuration location | What to configure |
 | --- | --- |
 | `configs.py` | `HOST`, test-user/mailbox settings, `DEFAULT_PASSWORD` and `JWT_SECRET` |
-| `data/data_for_auth.py` | PostgreSQL fields (`HOST_DB`, `PORT_DB`, `DB_NAME`, `DB_USER`, `DB_PASS`) and SSH-tunnel settings used by fixtures |
+| `data/data_for_auth.py` (create locally, ignored by Git) | PostgreSQL fields (`HOST_DB`, `PORT_DB`, `DB_NAME`, `DB_USER`, `DB_PASS`) and SSH-tunnel settings used by fixtures |
 | [tests/conftest.py](tests/conftest.py) | Fixture imports showing which settings a test group requires |
 
 Email-registration and recovery tests also need usable test mailboxes and IMAP
@@ -65,7 +65,7 @@ docker compose -f docker-compose.local.yml logs --tail 500
 
 ## Run tests and view reports
 
-Install the [Allure command-line tool](https://allurereport.org/docs/gettingstarted/installation/)
+Install the [Allure command-line tool](https://allurereport.org/docs/v2/install/)
 separately from the Python plugin.
 
 ```bash
@@ -74,7 +74,7 @@ allure serve allure_report
 ```
 
 Run a smaller group while developing, for example `python -m pytest tests/product`.
-Browser tests under `UI` need their browser/driver setup in addition to the API environment.
+See the [browser test guide](UI/README.md) for Chrome and Firefox setup.
 
 ## Repository map
 
