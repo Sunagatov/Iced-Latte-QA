@@ -17,7 +17,7 @@ favourites and reviews. The [UI directory](UI) contains browser tests.
 
 ## Install
 
-Use a Python virtual environment and the pinned dependencies:
+Use Python 3.12 in a virtual environment. The Selenium clipboard tests also need a desktop session with a clipboard provider such as `xclip` on Linux.
 
 ```bash
 python -m venv .venv
