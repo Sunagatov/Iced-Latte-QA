@@ -20,8 +20,8 @@
   </p>
   <p>
     <a href="frontend/package.json"><img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&amp;logo=react"></a>
-    <a href="frontend/tsconfig.json"><img alt="TypeScript 6" src="https://img.shields.io/badge/TypeScript-6-3178C6?style=flat-square&amp;logo=typescript"></a>
-    <a href="backend/pom.xml"><img alt="Java 21" src="https://img.shields.io/badge/Java-21-ED8B00?style=flat-square&amp;logo=openjdk"></a>
+    <a href="frontend/tsconfig.json"><img alt="TypeScript 7" src="https://img.shields.io/badge/TypeScript-7-3178C6?style=flat-square&amp;logo=typescript"></a>
+    <a href="backend/pom.xml"><img alt="Java 25" src="https://img.shields.io/badge/Java-25-ED8B00?style=flat-square&amp;logo=openjdk"></a>
     <a href="backend/pom.xml"><img alt="Spring Boot 4" src="https://img.shields.io/badge/Spring_Boot-4-6DB33F?style=flat-square&amp;logo=springboot"></a>
     <a href="backend/src/main/resources/db/schema.sql"><img alt="PostgreSQL 17" src="https://img.shields.io/badge/PostgreSQL-17-4169E1?style=flat-square&amp;logo=postgresql"></a>
   </p>
@@ -74,7 +74,7 @@ Each installation has one configured owner. Registration is closed. The [local s
 
 ## 🚀 Quick Start
 
-> Use **Bash**, **Node.js 24**, **Java 21**, **Maven 3.9** and **Docker**. The example binds both services to the local machine. Keep the same terminal open so the database password and owner ID stay available.
+> Use **Bash**, **Node.js 26**, **Java 25**, **Maven 3.10** and **Docker**. The example binds both services to the local machine. Keep the same terminal open so the database password and owner ID stay available.
 
 **1. Build the frontend, then package the backend.**
 
@@ -125,6 +125,8 @@ Stop the JAR with Ctrl+C. Restart it in the same shell to keep the owner ID. Gen
 
 After client changes, run `npm --prefix frontend run build` before `mvn -f backend/pom.xml package`. Restart the JAR so Spring Boot serves the new `frontend/dist` files.
 
+The build runs the TypeScript 7 compiler through the `typescript-compiler` npm alias. ESLint still needs the TypeScript 6 API, so npm resolves it separately for `typescript-eslint`.
+
 When you are finished with the disposable board, `docker rm -fv intervia-readme-db` removes the local database and its data. Close the shell to discard the temporary environment.
 
 </details>
@@ -135,8 +137,8 @@ When you are finished with the disposable board, `docker rm -fv intervia-readme-
 
 | Category | Technologies |
 |---|---|
-| 🖥️ [Client](frontend/package.json) | React 19, TypeScript 6, Vite 8, CSS, DOMPurify |
-| ☕ [Server](backend/pom.xml) | Java 21, Spring Boot 4.1, Spring MVC, Spring JDBC, jsoup |
+| 🖥️ [Client](frontend/package.json) | React 19, TypeScript 7, Vite 8, CSS, DOMPurify |
+| ☕ [Server](backend/pom.xml) | Java 25, Spring Boot 4.2, Spring MVC, Spring JDBC, jsoup |
 | 🔐 [Authentication](backend/src/main/java/app/Access.java) | Spring Security, bcrypt, HTTP sessions, CSRF protection, optional Google OpenID Connect |
 | 🗃️ [Persistence](backend/src/main/resources/application.properties) | PostgreSQL 17, Liquibase, HikariCP |
 | 🧪 [Quality](.github/workflows/ci.yml) | ESLint, Node test runner, Playwright, JUnit Jupiter, GitHub Actions |
