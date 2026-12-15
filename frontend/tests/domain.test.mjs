@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parse, preview, report, changes, csvCell } from "../src/csv.ts";
-import { view, upcoming, london } from "../src/model.ts";
+import { view, upcoming, london, isGmailThread } from "../src/model.ts";
 const rows = [
   { id: "c", kind: "company", fields: { name: "ABC", status: "Watching" } },
   {
@@ -55,6 +55,62 @@ const rows = [
   },
 ].map((r) => ({ ...r, links: [] }));
 const state = { rows, vocab: {}, catalogue: [] };
+test("application details, interview format, filtering and CSV exchange", () => {
+  const records = structuredClone(rows);
+  const role = {
+    team: "Money Movement",
+    department: "Payments",
+    grade: "L5",
+    referralPerson: "Remy Taylor",
+    gmailThread:
+      "https://mail.google.com/mail/u/?authuser=user%40example.test#all/19a23456789abcd0",
+  };
+  Object.assign(records[1].fields, role);
+  records[2].fields.interviewFormat = "Video call";
+  const data = { ...state, rows: records };
+  const filters = { ...role, interviewFormat: "Video call" };
+  assert.deepEqual(
+    view(data, filters).visible.map((r) => r.id),
+    ["c", "a", "s"],
+  );
+  for (const key of [
+    "grade",
+    "department",
+    "team",
+    "referralPerson",
+    "interviewFormat",
+  ])
+    assert.equal(
+      view(data, { ...filters, [key]: "Missing" }).visible.length,
+      0,
+    );
+  const csv = report(records);
+  const [header, ...body] = parse(csv);
+  assert.ok(body.every((r) => r.length === header.length));
+  assert.equal(body[2][header.indexOf("Interview format")], "Video call");
+  const imported = preview(csv, data).rows[0];
+  assert.equal(imported.error || "", "");
+  for (const [k, v] of Object.entries(role))
+    assert.equal(imported.fields[k], v);
+});
+test("only Gmail conversation URLs can be opened or imported", () => {
+  assert.ok(
+    isGmailThread(
+      "https://mail.google.com/mail/u/0/#inbox/FMfcgzQabcdefghijkl",
+    ),
+  );
+  for (const url of [
+    "javascript:alert(1)",
+    "https://mail.google.com.evil.test/mail/u/0/#inbox/1234567890",
+    "https://mail.google.com/mail/u/0/#inbox",
+    "https://mail.google.com/mail/../foo#all/1234567890",
+  ]) {
+    assert.equal(isGmailThread(url), false);
+    assert.ok(
+      preview("Company,Position,Gmail thread\nA,B," + url, state).rows[0].error,
+    );
+  }
+});
 test("combined filters preserve ancestors and respect currency", () => {
   const p = {
     query: "дизайн",

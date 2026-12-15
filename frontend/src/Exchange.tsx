@@ -146,8 +146,9 @@ export function Exchange({
         <>
           <div className="notice">
             {t("Applications only. Required headers")} Company, Position.{" "}
-            {t("Optional")} Status, Date (YYYY-MM-DD), Priority, Job ID, Notes.
-            CSV · UTF-8 · 5 MB.
+            {t("Optional")} Status, Date (YYYY-MM-DD), Priority, Job ID, Notes,
+            Department, Team, Grade, Referral person, Gmail thread. CSV · UTF-8
+            · 5 MB.
           </div>
           <input
             id="csvFile"

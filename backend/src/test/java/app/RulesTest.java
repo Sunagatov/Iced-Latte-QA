@@ -7,6 +7,33 @@ import org.junit.jupiter.api.Test;
 
 class RulesTest {
   @Test
+  void recruitmentDetails() {
+    var app = new HashMap<>(Map.of(
+        "name", "Engineer", "status", "Applied", "referralPerson", "Remy Taylor",
+        "department", "Payments", "team", "Money Movement", "grade", "L5",
+        "gmailThread", "https://mail.google.com/mail/u/?authuser=user%40example.test#all/19a23456789abcd0"));
+    Rules.validate("application", app, Map.of());
+    for (String bad : List.of(
+        "javascript:alert(1)",
+        "https://mail.google.com.example.test/mail/u/0/#all/1234567890",
+        "http://mail.google.com/mail/u/0/#all/1234567890",
+        "https://mail.google.com/mail/u/0/#inbox",
+        "https://mail.google.com/mail/../foo#all/1234567890")) {
+      app.put("gmailThread", bad);
+      assertThrows(IllegalArgumentException.class, () -> Rules.validate("application", app, Map.of()));
+    }
+    app.put("gmailThread", "");
+    Rules.validate("application", app, Map.of());
+    var stage = new HashMap<>(Map.of(
+        "name", "Interview", "status", "Completed", "interviewFormat", "Video call"));
+    Rules.validate("stage", stage, Map.of());
+    stage.put("interviewFormat", "Cosmic");
+    assertThrows(IllegalArgumentException.class, () -> Rules.validate("stage", stage, Map.of()));
+    app.put("interviewFormat", "On-site");
+    assertThrows(IllegalArgumentException.class, () -> Rules.validate("application", app, Map.of()));
+  }
+
+  @Test
   void scheduling() {
     var f =
         new HashMap<>(

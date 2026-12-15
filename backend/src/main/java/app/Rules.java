@@ -44,10 +44,11 @@ final class Rules {
                   + " compensation cooldown pinned hidden",
           "application",
               "status jobId date priority location arrangement employment source url salaryMin"
-                  + " salaryMax currency cv description recruiter hidden",
+                  + " salaryMax currency cv description recruiter hidden department team grade"
+                  + " referralPerson gmailThread",
           "stage",
               "status result date time duration score interviewers meeting description questions"
-                  + " tasks answers feedback personalFeedback hidden",
+                  + " tasks answers feedback personalFeedback hidden interviewFormat",
           "contact", "company position email phone linkedin telegram history");
   static final Safelist RICH =
       new Safelist()
@@ -88,10 +89,20 @@ final class Rules {
     f.computeIfPresent(
         "notesHtml",
         (k, v) -> Jsoup.clean(v, "", RICH, new Document.OutputSettings().prettyPrint(false)));
-    for (String key : List.of("website", "careers", "url", "meeting", "linkedin")) {
+    for (String key : List.of("website", "careers", "url", "meeting", "linkedin", "gmailThread")) {
       if (f.getOrDefault(key, "").isBlank()) continue;
       try {
         URI uri = URI.create(f.get(key));
+        if (key.equals("gmailThread")) {
+          check(
+              "https".equalsIgnoreCase(uri.getScheme())
+                  && "mail.google.com".equalsIgnoreCase(uri.getRawAuthority())
+                  && uri.getRawPath().startsWith("/mail/")
+                  && uri.getRawPath().equals(uri.normalize().getRawPath())
+                  && uri.getRawFragment() != null
+                  && uri.getRawFragment().matches(".+/[A-Za-z0-9_-]{8,}"),
+              "Invalid Gmail thread");
+        }
         check(
             uri.getHost() != null
                 && uri.getUserInfo() == null
@@ -155,6 +166,10 @@ final class Rules {
       }
       case "stage" -> {
         check(STAGE.contains(status), "Invalid schedule");
+        optional(
+            f,
+            "interviewFormat",
+            Set.of("Video call", "Phone call", "On-site", "Online assessment", "Take-home assignment", "Other"));
         optional(
             f,
             "result",

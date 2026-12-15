@@ -3,6 +3,8 @@ import DOMPurify from "dompurify";
 import { Button, Drawer, Logo, CompanyLinks, useT } from "./ui";
 import {
   priorities,
+  interviewFormats,
+  isGmailThread,
   sources,
   unique,
   tree,
@@ -74,6 +76,8 @@ export function Editor({
     dirty = useRef(false);
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const [thread, setThread] = useState(f.gmailThread || "");
+  const lastReferral = useRef(f.referralPerson);
   const timer = useRef<number>(0),
     sequence = useRef(0),
     inflight = useRef<Promise<boolean> | null>(null);
@@ -104,6 +108,21 @@ export function Editor({
       links = data.getAll("links").map(String);
     data.delete("links");
     const fields = Object.fromEntries(data) as Fields;
+    if (
+      fields.referralPerson?.trim() &&
+      fields.referralPerson !== lastReferral.current
+    ) {
+      const matches = contacts.filter(
+        (c) => norm(c.fields.name) === norm(fields.referralPerson),
+      );
+      if (matches.length === 1 && !links.includes(matches[0].id)) {
+        links.push(matches[0].id);
+        const option = el.querySelector<HTMLOptionElement>(
+          `#links option[value="${matches[0].id}"]`,
+        );
+        if (option) option.selected = true;
+      }
+    }
     fields.notesHtml = clean(rich.current!.innerHTML);
     fields.notes = rich.current!.innerText;
     const fail = (e: string) => {
@@ -111,6 +130,8 @@ export function Editor({
       return false;
     };
     if (!fields.name.trim()) return fail("Enter a name.");
+    if (fields.gmailThread && !isGmailThread(fields.gmailThread))
+      return fail("Paste a Gmail conversation link.");
     if (
       kind === "company" &&
       get("company").some(
@@ -148,6 +169,7 @@ export function Editor({
       },
     ]);
     if (seq === sequence.current) {
+      if (ok) lastReferral.current = fields.referralPerson;
       dirty.current = !ok;
       setError(ok ? "" : "Check name, links, date, London time and currency.");
     }
@@ -257,10 +279,15 @@ export function Editor({
     );
   }
   const contacts = get("contact");
+  const suggestions = (key: string) =>
+    state.rows
+      .filter((r) => r.kind === "application")
+      .map((r) => r.fields[key])
+      .filter(Boolean);
   const people = contacts.length > 0 && (
     <div className="field full">
       <label htmlFor="links">
-        {t(kind === "stage" ? "Interview contacts" : "Recruiters")}
+        {t(kind === "stage" ? "Interview contacts" : "Application contacts")}
       </label>
       <select id="links" name="links" multiple defaultValue={row?.links || []}>
         {contacts.map((c) => (
@@ -476,6 +503,16 @@ export function Editor({
             )}
             {field("Job ID", "jobId")}
             {field("Application date", "date", "date")}
+            {field(
+              "Department",
+              "department",
+              "text",
+              false,
+              "",
+              suggestions("department"),
+            )}
+            {field("Team", "team", "text", false, "", suggestions("team"))}
+            {field("Grade", "grade", "text", false, "", suggestions("grade"))}
             {select("Priority", "priority", priorities, "Medium")}
             {field("Location", "location")}
             {select("Working arrangement", "arrangement", [
@@ -490,7 +527,29 @@ export function Editor({
               "Other",
             ])}
             {select("Application source", "source", sources)}
+            {field("Referral person", "referralPerson", "text", true, "", [
+              ...contacts.map((c) => c.fields.name),
+              ...suggestions("referralPerson"),
+            ])}
             {field("Job URL", "url", "url", true)}
+            <div className="field full">
+              <div className="company-links">
+                <label htmlFor="f-gmailThread">{t("Gmail thread")}</label>
+                {isGmailThread(thread) && (
+                  <a href={thread} target="_blank" rel="noopener noreferrer">
+                    {t("Open in Gmail")} ↗
+                  </a>
+                )}
+              </div>
+              <input
+                id="f-gmailThread"
+                name="gmailThread"
+                type="url"
+                value={thread}
+                placeholder="https://mail.google.com/mail/…"
+                onChange={(e) => setThread(e.target.value.trim())}
+              />
+            </div>
             {field("Salary minimum", "salaryMin", "number")}
             {field("Salary maximum", "salaryMax", "number")}
             {field("Currency", "currency", "text", false, "GBP")}
@@ -519,6 +578,7 @@ export function Editor({
             {field("Date", "date", "date")}
             {field("Time", "time", "time")}
             {field("Duration (minutes)", "duration", "number")}
+            {select("Interview format", "interviewFormat", interviewFormats)}
             {select(
               "Personal score (1–10)",
               "score",

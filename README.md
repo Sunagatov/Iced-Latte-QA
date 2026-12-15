@@ -47,7 +47,9 @@
 
 Intervia keeps a job search organised around **companies → applications → interview stages**. Each application has its own timeline, contacts and notes, even when you apply for several roles at the same company.
 
-Open **Upcoming interviews** to prepare for the next round. After the interview, record the questions, score and feedback. Use **Waiting for feedback** to find the applications that need a follow-up.
+Use **Department**, **Team** and **Grade** to distinguish positions. Enter a **Referral person** or pick a name from your contacts. When the name matches exactly one contact, the editor links that contact to the application. Paste the URL of a conversation into **Gmail thread** to open it from the application later. The link requires access to the mailbox.
+
+Open **Upcoming interviews** to prepare for the next round. Choose an **Interview format** for each stage. After the interview, record the questions, score and feedback. Use **Waiting for feedback** to find the applications that need a follow-up.
 
 The owner can sign in with a password. When [Google sign-in](#google) is enabled, new users get separate private boards. The [local setup](#quick-start) gives you your own empty board.
 
@@ -166,7 +168,7 @@ Orbit Finch,Platform Engineer,In progress,2026-04-02,High,OF-204,Prepare system 
 
 Review duplicates before confirming. **Merge** updates only supplied, non-empty fields on a single matching application. Create another application to keep repeated attempts separate.
 
-The export includes hidden records and escapes formula-like cells. It contains selected fields only. Use a database backup for a full restore.
+The optional application columns include `Department`, `Team`, `Grade`, `Referral person` and `Gmail thread`. The export also includes `Interview format` on stage rows. Import reads applications only. Treat exports as private because they can include hidden records, names and mailbox links. The report escapes formula-like cells and contains selected fields only. Use a database backup for a full restore.
 
 </details>
 

@@ -254,7 +254,10 @@ class Board {
           .forEach(
               (key, v) -> {
                 check(
-                    Set.of("name", "status", "priority", "jobId", "date", "notes").contains(key),
+                    Set.of(
+                            "name", "status", "priority", "jobId", "date", "notes", "department",
+                            "team", "grade", "referralPerson", "gmailThread")
+                        .contains(key),
                     "Invalid import field");
                 if (!v.isBlank()) {
                   values.put(key, v);

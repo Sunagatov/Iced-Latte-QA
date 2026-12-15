@@ -1,5 +1,6 @@
 import {
   tree,
+  isGmailThread,
   norm,
   priorities,
   type Fields,
@@ -77,6 +78,8 @@ function validateRow(
   )
     return "Invalid status";
   if (f.priority && !priorities.includes(f.priority)) return "Invalid priority";
+  if (f.gmailThread && !isGmailThread(f.gmailThread))
+    return "Paste a Gmail conversation link.";
   if (
     f.date &&
     (!Number.isFinite(+date) ||
@@ -114,6 +117,11 @@ export function preview(text: string, state: State) {
         priority: val("priority"),
         date: val("date"),
         jobId: val("job id"),
+        department: val("department"),
+        team: val("team"),
+        grade: val("grade"),
+        referralPerson: val("referral person"),
+        gmailThread: val("gmail thread"),
         notes: cells[keys.indexOf("notes")] || "",
       };
     const error = validateRow(company, f, state, cells.length === keys.length);
@@ -205,6 +213,12 @@ export function report(rows: Row[]) {
       "Priority",
       "Job ID",
       "Notes",
+      "Department",
+      "Team",
+      "Grade",
+      "Referral person",
+      "Gmail thread",
+      "Interview format",
     ],
   ];
   const { get } = tree(rows);
@@ -221,6 +235,12 @@ export function report(rows: Row[]) {
       "",
       "",
       c.notes,
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
     ]);
     for (const a of get(id)) {
       const f = a.fields;
@@ -236,6 +256,12 @@ export function report(rows: Row[]) {
         f.priority,
         f.jobId,
         f.notes,
+        f.department,
+        f.team,
+        f.grade,
+        f.referralPerson,
+        f.gmailThread,
+        "",
       ]);
       for (const { fields: s } of get(a.id))
         out.push([
@@ -250,6 +276,12 @@ export function report(rows: Row[]) {
           "",
           f.jobId,
           s.notes,
+          "",
+          "",
+          "",
+          "",
+          "",
+          s.interviewFormat,
         ]);
     }
   }

@@ -12,6 +12,7 @@ import {
   view,
   london,
   sources,
+  interviewFormats,
   unique,
   priorities,
   type Row,
@@ -119,6 +120,11 @@ const filters = [
   "year",
   "location",
   "source",
+  "referralPerson",
+  "department",
+  "team",
+  "grade",
+  "interviewFormat",
   "from",
   "to",
   "salary",
@@ -202,7 +208,17 @@ export function Board({
           <option value="">{t("All")}</option>
           {unique([...choices, p[k]]).map((s) => (
             <option key={s} value={s}>
-              {["company", "position", "location"].includes(k) ? s : t(s)}
+              {[
+                "company",
+                "position",
+                "location",
+                "department",
+                "team",
+                "grade",
+                "referralPerson",
+              ].includes(k)
+                ? s
+                : t(s)}
             </option>
           ))}
         </select>
@@ -324,8 +340,10 @@ export function Board({
         " " +
         t(children.length === 1 ? "application" : "applications")
       : stage
-        ? ""
-        : [f.location, f.jobId].filter(Boolean).join(" · ");
+        ? t(f.interviewFormat || "")
+        : [f.location, f.jobId, f.grade, f.department, f.team]
+            .filter(Boolean)
+            .join(" · ");
     const title = (
       <button
         type="button"
@@ -574,8 +592,17 @@ export function Board({
           ),
         )}
         {select("Stage type", "stage", [...types, ...vals("stage", "name")])}
+        {select("Interview format", "interviewFormat", interviewFormats)}
         {select("Location", "location", vals("application", "location"))}
         {select("Application source", "source", sources)}
+        {select(
+          "Referral person",
+          "referralPerson",
+          vals("application", "referralPerson"),
+        )}
+        {select("Department", "department", vals("application", "department"))}
+        {select("Team", "team", vals("application", "team"))}
+        {select("Grade", "grade", vals("application", "grade"))}
         <label>
           {t("Sort")}
           <select

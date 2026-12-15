@@ -41,6 +41,30 @@ export type Translate = (s: string) => string;
 export const translate = (lang: string) => (s: string) =>
   lang === "ru" && Object.hasOwn(ru, s) ? ru[s] : s;
 export const norm = (s: string = "") => s.trim().toLowerCase();
+export const interviewFormats = [
+  "Video call",
+  "Phone call",
+  "On-site",
+  "Online assessment",
+  "Take-home assignment",
+  "Other",
+];
+export function isGmailThread(value: string) {
+  if (
+    !/^https:\/\/mail\.google\.com\/mail\//i.test(value) ||
+    /[\s\\]/.test(value)
+  )
+    return false;
+  try {
+    const url = new URL(value);
+    return (
+      url.pathname.startsWith("/mail/") &&
+      /^#.+\/[A-Za-z0-9_-]{8,}$/.test(url.hash)
+    );
+  } catch {
+    return false;
+  }
+}
 export const unique = (values: string[]) => [
   ...new Set(values.filter(Boolean)),
 ];
@@ -159,7 +183,15 @@ export function view(state: State, p: Fields, now = london()) {
         continue;
       if (
         (p.position && p.position !== f.name) ||
-        ["priority", "location", "source"].some((k) => p[k] && p[k] !== f[k])
+        [
+          "priority",
+          "location",
+          "source",
+          "department",
+          "team",
+          "grade",
+          "referralPerson",
+        ].some((k) => p[k] && p[k] !== f[k])
       )
         continue;
       if (
@@ -175,16 +207,19 @@ export function view(state: State, p: Fields, now = london()) {
       const stageMatch = (s: Row) =>
         shown(s) &&
         (!p.stage || p.stage === s.fields.name) &&
+        (!p.interviewFormat ||
+          p.interviewFormat === s.fields.interviewFormat) &&
         (quick !== tabs[2] || upcoming(s.fields, now)) &&
         (statusMatch || s.fields.status === p.status) &&
         (parentMatch || search(s)) &&
         (!dates ||
           dated(s.fields) ||
-          (!p.stage && quick !== tabs[2] && dated(f)));
+          (!p.stage && !p.interviewFormat && quick !== tabs[2] && dated(f)));
       const stages = get(a.id).filter(stageMatch);
       if (
         !stages.length &&
         (p.stage ||
+          p.interviewFormat ||
           quick === tabs[2] ||
           !statusMatch ||
           !parentMatch ||
@@ -214,6 +249,11 @@ export function view(state: State, p: Fields, now = london()) {
           "source",
           "position",
           "stage",
+          "interviewFormat",
+          "department",
+          "team",
+          "grade",
+          "referralPerson",
         ].some((k) => p[k]))
     )
       visible.push(c, ...group);

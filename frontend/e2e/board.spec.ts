@@ -59,6 +59,15 @@ test("hierarchy, keyboard, save on close, duplicate, drag, filters, deletion cou
   await company.click({ button: "right" });
   await action(p, "Add application");
   await p.locator("#f-name").fill(name + " engineer");
+  const details = {
+    department: "Engineering",
+    team: "Quality Systems",
+    grade: "L5",
+    referralPerson: "Remy Taylor",
+    gmailThread: "https://mail.google.com/mail/u/0/#inbox/FMfcgzQabcdefghijkl",
+  };
+  for (const [key, value] of Object.entries(details))
+    await p.locator("#f-" + key).fill(value);
   await p.locator("#f-status").selectOption("In progress");
   await p.getByText("Create", { exact: true }).click();
   const role = p.locator(".row.application").filter({ hasText: name });
@@ -84,6 +93,7 @@ test("hierarchy, keyboard, save on close, duplicate, drag, filters, deletion cou
   await p.locator("#f-date").fill("2030-05-01");
   await p.locator("#f-time").fill("14:30");
   await p.locator("#f-duration").fill("45");
+  await p.locator("#f-interviewFormat").selectOption("Video call");
   await p.getByText("Create", { exact: true }).click();
   const stages = p.locator(".row.stage").filter({ hasText: name });
   await expect(stages.first()).not.toHaveAttribute("data-tone");
@@ -111,6 +121,17 @@ test("hierarchy, keyboard, save on close, duplicate, drag, filters, deletion cou
   await expect(stages).toHaveCount(0);
   await company.press("Enter");
   await expect(stages).toHaveCount(2);
+  await role.locator(".record-name").click();
+  for (const [key, value] of Object.entries(details))
+    await expect(p.locator("#f-" + key)).toHaveValue(value);
+  await expect(p.getByRole("link", { name: "Open in Gmail" })).toHaveAttribute(
+    "href",
+    details.gmailThread,
+  );
+  await p.keyboard.press("Escape");
+  await stages.first().click();
+  await expect(p.locator("#f-interviewFormat")).toHaveValue("Video call");
+  await p.keyboard.press("Escape");
   await p.locator("#search").fill("");
   await company.locator(".row-actions button").click();
   await action(p, "Delete");
