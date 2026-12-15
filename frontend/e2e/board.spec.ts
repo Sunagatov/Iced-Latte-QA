@@ -313,6 +313,16 @@ test("Google sign-in and registration appear only when configured", async ({
   ).toBeVisible();
   await expect(google).toHaveAttribute("href", "/oauth2/authorization/google");
   await expect(google).toBeVisible();
+  await expect(google.locator("svg")).toHaveCSS("stroke", "none");
+  for (const input of await page.locator(".auth input").all()) {
+    expect(
+      await input.evaluate((el) => getComputedStyle(el).borderColor),
+    ).toEqual(
+      await page
+        .locator(".auth .pagecard")
+        .evaluate((el) => getComputedStyle(el).borderColor),
+    );
+  }
   await expect(page.getByText(/creates a private workspace/)).toBeVisible();
   await expect(page.getByRole("alert")).toHaveText(
     "Google sign-in failed. Please try again.",

@@ -1735,7 +1735,7 @@ h1 {
 .record-name small {
   max-width: 100%;
 }
-.field input:invalid:not(:focus) {
+.field input:user-invalid:not(:focus) {
   border-color: var(--red);
 }
 .editor-error {
@@ -1851,6 +1851,7 @@ h1 {
   gap: 12px;
 }
 .auth .google svg {
+  stroke: none;
   height: 18px;
   width: 18px;
 }
