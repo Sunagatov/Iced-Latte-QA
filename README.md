@@ -5,6 +5,8 @@
   <p><strong>🗓️ A private interview tracker built with React, TypeScript, Java and Spring Boot.</strong></p>
   <p>Track applications from first contact to final offer. Expand a company to see its open roles, upcoming interviews and feedback.</p>
   <p>
+    <a href="https://intervia.zuf.uk/">🌐 Open Intervia</a> ·
+    <a href="#container-images">📦 Image</a> ·
     <a href="#preview">📸 Preview</a> ·
     <a href="#quick-start">🚀 Quick Start</a> ·
     <a href="frontend/">🎨 Frontend</a> ·
@@ -24,6 +26,11 @@
     <a href="backend/pom.xml"><img alt="Java 25" src="https://img.shields.io/badge/Java-25-ED8B00?style=flat-square&amp;logo=openjdk"></a>
     <a href="backend/pom.xml"><img alt="Spring Boot 4" src="https://img.shields.io/badge/Spring_Boot-4-6DB33F?style=flat-square&amp;logo=springboot"></a>
     <a href="backend/src/main/resources/db/schema.sql"><img alt="PostgreSQL 17" src="https://img.shields.io/badge/PostgreSQL-17-4169E1?style=flat-square&amp;logo=postgresql"></a>
+  </p>
+  <p>
+    <a href="https://buymeacoffee.com/lucky_1uck">
+      <img src="https://img.shields.io/badge/Support_the_project-FFDD00?style=for-the-badge&amp;logo=buymeacoffee&amp;logoColor=black" alt="Support the project" width="260" height="40">
+    </a>
   </p>
 </div>
 
@@ -75,6 +82,20 @@ The owner can sign in with a password. When [Google sign-in](#google) is enabled
 3. The [server](backend/src/main/java/app/Board.java) locks the workspace revision, [validates the fields](backend/src/main/java/app/Rules.java) and returns the updated board. If another tab saved first, copy your draft before reloading and reconciling the changes.
 
 ---
+
+<a name="container-images"></a>
+
+## 📦 Linux AMD64 image
+
+The [v2026.12.15 release](https://github.com/Sunagatov/Intervia/releases/tag/v2026.12.15) includes an `images.lock.json` file with the exact source revision and image digests.
+
+```sh
+docker pull ghcr.io/sunagatov/intervia:2026.12.15
+```
+
+This image serves the React client and the Spring Boot API together. Follow the [PostgreSQL and owner setup](#quick-start) before starting it. Supply credentials at runtime.
+
+**GitHub Packages** · [intervia](https://github.com/users/Sunagatov/packages/container/package/intervia)
 
 <a id="quick-start"></a>
 
