@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 const unique = () => crypto.randomUUID().slice(0, 8);
 const owner = "board@example.test";
 async function signIn(p: Page) {
@@ -8,6 +8,22 @@ async function signIn(p: Page) {
   await p.getByRole("button", { name: "Sign in" }).click();
   await expect(p.locator("#rows")).toBeVisible();
 }
+
+// Keep one disposable owner session in memory per worker so quick UI tests
+// stay below the sign-in limit. Each test still opens a fresh browser context.
+let workspaceCookies:
+  Awaited<ReturnType<BrowserContext["cookies"]>> | undefined;
+async function openWorkspace(p: Page) {
+  if (!workspaceCookies) {
+    await signIn(p);
+    workspaceCookies = await p.context().cookies();
+    return;
+  }
+  await p.context().addCookies(workspaceCookies);
+  await p.goto("/");
+  await expect(p.locator("#rows")).toBeVisible();
+}
+
 async function idle(p: Page) {
   await p.waitForTimeout(500);
   await p.waitForLoadState("networkidle");
@@ -45,7 +61,7 @@ test("authentication, CSRF and logout", async ({ page: p }) => {
 test("hierarchy, keyboard, save on close, duplicate, drag, filters, deletion counts", async ({
   page: p,
 }) => {
-  await signIn(p);
+  await openWorkspace(p);
   const name = "Example " + unique();
   await add(p, name);
   const company = p.locator(".row.company").filter({ hasText: name });
@@ -154,7 +170,7 @@ test("debounce, recover lost response, invalid input and competing session", asy
   page: p,
   browser,
 }) => {
-  await signIn(p);
+  await openWorkspace(p);
   const name = "Retry " + unique();
   await add(p, name);
   const row = p.locator(".company").filter({ hasText: name });
@@ -191,7 +207,7 @@ test("debounce, recover lost response, invalid input and competing session", asy
   await other.close();
 });
 test("review, import and report", async ({ page: p }) => {
-  await signIn(p);
+  await openWorkspace(p);
   await p.locator("#nav button").last().click();
   await p.getByText("Import CSV", { exact: true }).click();
   const name = "Import " + unique();
@@ -228,7 +244,7 @@ test("touch navigation, persistent dark theme and Russian", async ({
     hasTouch: true,
     baseURL: "http://127.0.0.1:18084",
   });
-  await signIn(p);
+  await openWorkspace(p);
   await p.locator("#burger").tap();
   if (
     !(await p.locator("body").evaluate((el) => el.classList.contains("dark")))
@@ -269,7 +285,7 @@ test("private company profiles preserve aliases, use local logos and fall back s
   const key = "b".repeat(64);
   const path = "/api/logos/" + key;
   expect((await p.request.get(path)).status()).toBe(401);
-  await signIn(p);
+  await openWorkspace(p);
   expect((await p.request.get(path)).status()).toBe(404);
   const name = "Company " + unique();
   await add(p, name);
@@ -358,7 +374,7 @@ test("Google sign-in and registration appear only when configured", async ({
 test("search, linked profiles, review, preferences and mobile back", async ({
   page: p,
 }) => {
-  await signIn(p);
+  await openWorkspace(p);
   const company = "Studio " + unique(),
     contact = "Rey " + unique(),
     job = "Engineer " + unique();
@@ -450,7 +466,7 @@ test("all sections share a fixed brand and keep navigation available at every wi
       json: { ...board, prefs: { ...board.prefs, folded: "1" } },
     });
   });
-  await signIn(p);
+  await openWorkspace(p);
   await p.evaluate(async () => {
     await document.fonts.ready;
   });
