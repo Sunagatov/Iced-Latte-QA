@@ -67,7 +67,7 @@ export function Review({
                   {t(choices[row.id] === "approve" ? "Approve" : "Reject")}
                 </small>
                 <button
-                  className="lib-btn"
+                  className="btn"
                   disabled={saving}
                   onClick={() => {
                     const next = { ...choices };
@@ -83,7 +83,7 @@ export function Review({
                 <button
                   key={action}
                   className={
-                    "lib-btn " + (action === "approve" ? "lilac" : "danger")
+                    "btn " + (action === "approve" ? "lilac" : "danger")
                   }
                   disabled={saving}
                   onClick={() => setChoices({ ...choices, [row.id]: action })}
@@ -101,11 +101,11 @@ export function Review({
         </p>
       )}
       <footer>
-        <button className="lib-btn" disabled={saving} onClick={close}>
+        <button className="btn" disabled={saving} onClick={close}>
           {t("Cancel")}
         </button>
         <button
-          className="lib-btn lib-primary"
+          className="btn primary"
           disabled={saving || !selected.length}
           onClick={save}
         >

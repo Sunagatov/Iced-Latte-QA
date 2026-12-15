@@ -7,7 +7,6 @@ import { Exchange } from "./Exchange";
 import { Icon, Button, I18n } from "./ui";
 import { Directory } from "./Directory";
 import { Settings } from "./Settings";
-import { Menu, X } from "lucide-react";
 import "./library.css";
 import {
   identify,
@@ -165,7 +164,6 @@ function Workspace({ initial, owner }: { initial: State; owner: boolean }) {
     [exchange, setExchange] = useState(""),
     [narrow, setNarrow] = useState(media.matches),
     [mobile, setMobile] = useState(false);
-  const library = page !== "board";
   const [navigation, setNavigation] = useState(0);
   const [systemDark, setSystemDark] = useState(
     () => matchMedia("(prefers-color-scheme:dark)").matches,
@@ -217,8 +215,7 @@ function Workspace({ initial, owner }: { initial: State; owner: boolean }) {
   useEffect(() => {
     document.documentElement.lang = prefs.lang || "en";
     document.body.classList.toggle("dark", theme);
-    document.body.classList.toggle("sidebar-collapsed", !!prefs.folded);
-  }, [prefs, theme]);
+  }, [prefs.lang, theme]);
   useEffect(() => {
     if (deleting) dialog.current?.showModal();
   }, [deleting]);
@@ -228,11 +225,6 @@ function Workspace({ initial, owner }: { initial: State; owner: boolean }) {
     setMobile(false);
     window.scrollTo(0, 0);
   }
-  function sidebar() {
-    if (narrow || library) setMobile(!mobile);
-    else change({ folded: prefs.folded ? "" : "1" });
-  }
-
   const apps = deleting?.kind === "company" ? get(deleting.id) : [];
   const stages =
     deleting?.kind === "application"
@@ -251,68 +243,31 @@ function Workspace({ initial, owner }: { initial: State; owner: boolean }) {
   const commit = writer.send;
   return (
     <I18n.Provider value={t}>
-      <div className={library ? "shell library-shell" : "shell"}>
-        {library ? (
-          <div className="library top" role="banner">
-            <div className="library-bar">
-              <button
-                className="lib-brand"
-                aria-label={t("Intervia home")}
-                onClick={() => nav("board")}
-              >
-                <span aria-hidden="true">i</span>
-                <strong>
-                  intervia<em>.</em>
-                </strong>
-              </button>
-              <nav aria-label={t("Workspace")} inert={mobile}>
-                {(["contacts", "catalogue", "settings"] as const).map((k) => (
-                  <button
-                    key={k}
-                    aria-current={page === k ? "page" : undefined}
-                    onClick={() => nav(k)}
-                  >
-                    {t(pages[k])}
-                  </button>
-                ))}
-              </nav>
-              <button
-                id="burger"
-                ref={menuButton}
-                aria-label={t(mobile ? "Close menu" : "Menu")}
-                className="round mainmenu"
-                aria-expanded={mobile}
-                aria-controls="sidebar"
-                onClick={sidebar}
-              >
-                {mobile ? <X /> : <Menu />}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <header className="top">
-            <button
-              type="button"
-              className="brand"
-              onClick={() => nav("board")}
-              aria-label={t("Intervia home")}
-            >
-              <Brand />
-            </button>
+      <div className="shell">
+        <header className="top">
+          <button
+            type="button"
+            className="brand"
+            onClick={() => nav("board")}
+            aria-label={t("Intervia home")}
+          >
+            <Brand />
+          </button>
+          {narrow && (
             <button
               type="button"
               ref={menuButton}
               id="burger"
               className="iconbtn burger"
               aria-label={t(mobile ? "Close menu" : "Toggle sidebar")}
-              aria-expanded={narrow ? mobile : !prefs.folded}
+              aria-expanded={mobile}
               aria-controls="sidebar"
-              onClick={sidebar}
+              onClick={() => setMobile(!mobile)}
             >
               <Icon name={mobile ? "x" : "menu"} />
             </button>
-          </header>
-        )}
+          )}
+        </header>
         <aside className={"side " + (mobile ? "open" : "")} id="sidebar">
           <nav className="nav" id="nav">
             {(Object.keys(pages) as Page[]).map((k) => (
@@ -346,9 +301,12 @@ function Workspace({ initial, owner }: { initial: State; owner: boolean }) {
           className={"nav-backdrop " + (mobile ? "show" : "")}
           onClick={() => setMobile(false)}
         />
-        {!library ? (
-          <main className="main" inert={mobile}>
-            <div className="content" id="content">
+        <main className="main" inert={mobile}>
+          <div
+            className={page === "board" ? "content" : "content library"}
+            id="content"
+          >
+            {page === "board" ? (
               <Board
                 state={state}
                 p={prefs}
@@ -357,11 +315,7 @@ function Workspace({ initial, owner }: { initial: State; owner: boolean }) {
                 edit={setEdit}
                 remove={setDeleting}
               />
-            </div>
-          </main>
-        ) : (
-          <div className="library" inert={mobile}>
-            {page === "settings" ? (
+            ) : page === "settings" ? (
               <Settings
                 state={state}
                 prefs={prefs}
@@ -390,7 +344,7 @@ function Workspace({ initial, owner }: { initial: State; owner: boolean }) {
               />
             )}
           </div>
-        )}
+        </main>
       </div>
       {edit && (
         <Editor

@@ -126,7 +126,7 @@ function Options({
             placeholder={t("New value")}
             onChange={() => fail("")}
           />
-          <button className="lib-btn lib-primary" disabled={busy}>
+          <button className="btn primary" disabled={busy}>
             {t("Add")}
           </button>
         </div>
@@ -179,63 +179,73 @@ export function Settings({
     </button>
   );
   return (
-    <main className="prefs">
-      <h1>{t("Settings")}</h1>
-      <h2>{t("General")}</h2>
-      <div className="settingsgroup">
-        <div className="setting appearance">
-          <span className="seticon purple">
-            <Sun />
-          </span>
-          <span>{t("Appearance")}</span>
-          <div className="modes" role="group" aria-label={t("Appearance")}>
-            {["System", "Light", "Dark"].map((mode) => (
-              <button
-                key={mode}
-                aria-pressed={(prefs.theme || "system") === mode.toLowerCase()}
-                onClick={() => change({ theme: mode.toLowerCase() })}
+    <section className="prefs workspace-panel">
+      <div className="pageheading">
+        <h1>{t("Settings")}</h1>
+      </div>
+      <section className="settings-section">
+        <h2>{t("General")}</h2>
+        <div className="settingsgroup">
+          <div className="setting appearance">
+            <span className="seticon purple">
+              <Sun />
+            </span>
+            <span>{t("Appearance")}</span>
+            <div className="modes" role="group" aria-label={t("Appearance")}>
+              {["System", "Light", "Dark"].map((mode) => (
+                <button
+                  key={mode}
+                  aria-pressed={
+                    (prefs.theme || "system") === mode.toLowerCase()
+                  }
+                  onClick={() => change({ theme: mode.toLowerCase() })}
+                >
+                  {t(mode)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <label className="setting">
+            <span className="seticon blue">
+              <Globe />
+            </span>
+            <span>{t("Language")}</span>
+            <span className="language">
+              <select
+                id="lang"
+                aria-label={t("Language")}
+                value={prefs.lang || "en"}
+                onChange={(e) => change({ lang: e.target.value })}
               >
-                {t(mode)}
-              </button>
-            ))}
+                <option value="en">English</option>
+                <option value="ru">Русский</option>
+              </select>
+              <ChevronDown />
+            </span>
+          </label>
+          <div className="setting">
+            <span className="seticon mint">
+              <Clock />
+            </span>
+            <span>{t("Time zone")}</span>
+            <span className="zone">Europe/London</span>
           </div>
         </div>
-        <label className="setting">
-          <span className="seticon blue">
-            <Globe />
-          </span>
-          <span>{t("Language")}</span>
-          <span className="language">
-            <select
-              id="lang"
-              aria-label={t("Language")}
-              value={prefs.lang || "en"}
-              onChange={(e) => change({ lang: e.target.value })}
-            >
-              <option value="en">English</option>
-              <option value="ru">Русский</option>
-            </select>
-            <ChevronDown />
-          </span>
-        </label>
-        <div className="setting">
-          <span className="seticon mint">
-            <Clock />
-          </span>
-          <span>{t("Time zone")}</span>
-          <span className="zone">Europe/London</span>
+      </section>
+      <section className="settings-section">
+        <h2>{t("Interview setup")}</h2>
+        <div className="settingsgroup">
+          {groups.map((g) => row(g.label, g.icon, g.color, () => setGroup(g)))}
         </div>
-      </div>
-      <h2>{t("Interview setup")}</h2>
-      <div className="settingsgroup">
-        {groups.map((g) => row(g.label, g.icon, g.color, () => setGroup(g)))}
-      </div>
-      <h2>{t("Data & account")}</h2>
-      <div className="settingsgroup">
-        {row("Import CSV", Download, "sky", () => exchange("import"))}
-        {row("Export CSV", Upload, "lavender", () => exchange("export"))}
-        {row("Sign out", LogOut, "red", () => setLeaving(true))}
-      </div>
+      </section>
+      <section className="settings-section">
+        <h2>{t("Data & account")}</h2>
+        <div className="settingsgroup">
+          {row("Import CSV", Download, "sky", () => exchange("import"))}
+          {row("Export CSV", Upload, "lavender", () => exchange("export"))}
+          {row("Sign out", LogOut, "red", () => setLeaving(true))}
+        </div>
+      </section>
       {group && (
         <Options
           group={group}
@@ -248,11 +258,11 @@ export function Settings({
         <LibraryDialog title="Sign out" close={() => setLeaving(false)}>
           <p>{t("Sign out of Intervia?")}</p>
           <footer>
-            <button className="lib-btn" onClick={() => setLeaving(false)}>
+            <button className="btn" onClick={() => setLeaving(false)}>
               {t("Cancel")}
             </button>
             <button
-              className="lib-btn lib-primary"
+              className="btn primary"
               onClick={() => {
                 setLeaving(false);
                 signout();
@@ -263,6 +273,6 @@ export function Settings({
           </footer>
         </LibraryDialog>
       )}
-    </main>
+    </section>
   );
 }

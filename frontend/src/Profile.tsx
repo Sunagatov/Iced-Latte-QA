@@ -69,13 +69,13 @@ function EmailActions({ email }: { email: string }) {
   return (
     <>
       <a
-        className="lib-btn lilac"
+        className="btn lilac"
         href={"mailto:" + encodeURIComponent(email).replaceAll("%40", "@")}
       >
         <Mail />
         {t("Email")}
       </a>
-      <button className="lib-btn lilac" onClick={copy} aria-live="polite">
+      <button className="btn lilac" onClick={copy} aria-live="polite">
         {copied ? <Check /> : <Copy />}
         {t(copied ? "Email copied" : "Copy email")}
       </button>
@@ -148,17 +148,13 @@ export function Profile({
     >
       <div className="vista" aria-hidden="true" />
       <div className="toolrow">
-        <button
-          className="lib-btn glass back"
-          ref={returnButton}
-          onClick={back}
-        >
+        <button className="btn back" ref={returnButton} onClick={back}>
           <ChevronLeft />
           {t("Back")}
         </button>
         {canonical ? (
           <button
-            className="lib-btn glass"
+            className="btn"
             onClick={() => edit({ kind: "company", canonical })}
           >
             <Plus />
@@ -166,7 +162,7 @@ export function Profile({
           </button>
         ) : (
           <button
-            className="lib-btn glass"
+            className="btn"
             onClick={() => edit({ kind: item.kind, row: item })}
           >
             <Pencil />
@@ -187,7 +183,7 @@ export function Profile({
             {email && <EmailActions email={email} key={email} />}
             {external.map(([key, url]) => (
               <a
-                className="lib-btn lilac"
+                className="btn lilac"
                 href={url}
                 key={key}
                 target="_blank"

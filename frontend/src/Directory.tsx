@@ -239,23 +239,26 @@ export function Directory({
     </button>
   );
   return (
-    <main className={"directory " + (opened && item ? "opened" : "")}>
+    <section
+      className={
+        "workspace-panel directory " + (opened && item ? "opened" : "")
+      }
+    >
       <div className="pageheading">
         <h1>
           {t(title)}
-          <span aria-live="polite">{rows.length}</span>
+          <span className="pillcount" aria-live="polite">
+            {rows.length}
+          </span>
         </h1>
         <div className="plusrow">
           {owner && company && (
-            <button
-              className="lib-btn glass review"
-              onClick={() => showReview(true)}
-            >
+            <button className="btn review" onClick={() => showReview(true)}>
               {t("Review")} <span>{pending.length}</span>
             </button>
           )}
           <button
-            className="lib-btn lib-primary"
+            className="btn primary"
             aria-label={t(add)}
             onClick={() =>
               openEditor({ kind: company ? "company" : "contact" })
@@ -269,7 +272,7 @@ export function Directory({
       <div className="split">
         <section className="directoryList" aria-label={t(title)}>
           <div className="searchbar">
-            <div className="query">
+            <div className="search query">
               <Search />
               <input
                 ref={input}
@@ -372,7 +375,7 @@ export function Directory({
                   )}
                 </h3>
                 {(query || filter > 0) && (
-                  <button className="lib-btn lilac" onClick={resetSearch}>
+                  <button className="btn lilac" onClick={resetSearch}>
                     <X />
                     {t("Clear")}
                   </button>
@@ -404,6 +407,6 @@ export function Directory({
           close={() => showReview(false)}
         />
       )}
-    </main>
+    </section>
   );
 }

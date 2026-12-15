@@ -251,7 +251,7 @@ test("touch navigation, persistent dark theme and Russian", async ({
   await expect(p.locator("#burger")).toHaveAttribute("aria-expanded", "true");
   await p.locator("#nav button").nth(1).tap();
   await expect(p.locator(".pageheading h1")).toContainText("Компании");
-  await p.locator(".top .lib-brand").tap();
+  await p.locator(".top .brand").tap();
   await expect(p.locator("#rows")).toBeVisible();
   expect(
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -365,22 +365,6 @@ test("search, linked profiles, review, preferences and mobile back", async ({
   await add(p, company);
   await p.locator("#nav button").nth(2).click();
   const button = (name: string) => p.getByRole("button", { name, exact: true });
-  const tab = (i: number) =>
-    p.locator(".library-bar nav button").nth(i).click();
-  async function navigation() {
-    const logo = await p.locator(".lib-brand").boundingBox();
-    const menu = await p.locator("#burger").boundingBox();
-    expect(logo!.x).toBeLessThan(p.viewportSize()!.width * 0.08);
-    expect(menu!.x + menu!.width).toBeGreaterThan(
-      p.viewportSize()!.width * 0.92,
-    );
-    expect(
-      await p
-        .locator(".library-bar")
-        .evaluate((el) => el.scrollWidth <= el.clientWidth),
-    ).toBe(true);
-  }
-  await navigation();
   await button("New contact").click();
   await p.locator("#f-name").fill(contact);
   await p.locator("#f-company").fill(company);
@@ -395,15 +379,15 @@ test("search, linked profiles, review, preferences and mobile back", async ({
   const row = p.locator(".decision").filter({ hasText: company });
   await row.getByText(/approve/i).click();
   await row.getByText("Undo").click();
-  await expect(p.locator("dialog footer .lib-primary")).toBeDisabled();
+  await expect(p.locator("dialog footer .primary")).toBeDisabled();
   await row.getByText(/approve/i).click();
-  await p.locator("dialog footer .lib-primary").click();
+  await p.locator("dialog footer .primary").click();
   await expect(p.locator("dialog")).toHaveCount(0);
   await button("Filter").click();
   await button("Approved").click();
   await p.locator(".query input").fill(company);
   await expect(p.locator(".entry")).toHaveCount(1);
-  await p.locator(".lib-brand").click();
+  await p.locator(".brand").click();
   await p
     .locator(".row.company")
     .filter({ hasText: company })
@@ -422,8 +406,8 @@ test("search, linked profiles, review, preferences and mobile back", async ({
   await expect(p.locator("#f-name")).toHaveValue(job);
   await p.keyboard.press("Escape");
   await p.setViewportSize({ width: 390, height: 844 });
-  await tab(0);
-  await navigation();
+  await p.locator("#burger").click();
+  await p.locator("#nav button").nth(2).click();
   await p.locator(".query input").fill(contact);
   await p.locator(".entry").click();
   await p.locator("button.property").click();
@@ -433,7 +417,8 @@ test("search, linked profiles, review, preferences and mobile back", async ({
   await button("Back").click();
   await expect(p.locator(".query input")).toHaveValue(contact);
   await expect(p.locator(".entry")).toBeFocused();
-  await tab(2);
+  await p.locator("#burger").click();
+  await p.locator("#nav button").last().click();
   await button("Dark").click();
   await expect(p.locator("body")).toHaveClass(/dark/);
   await button("System").click();
@@ -451,4 +436,58 @@ test("search, linked profiles, review, preferences and mobile back", async ({
   expect(
     board.catalogue.find((c: { name: string }) => c.name === company)?.details,
   ).toEqual({});
+});
+
+test("all sections share a fixed brand and keep navigation available at every width", async ({
+  page: p,
+}) => {
+  // An older account may still have the desktop sidebar saved as collapsed.
+  await p.route("**/api/board", async (route) => {
+    const response = await route.fetch();
+    const board = await response.json();
+    await route.fulfill({
+      response,
+      json: { ...board, prefs: { ...board.prefs, folded: "1" } },
+    });
+  });
+  await signIn(p);
+  await p.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  const menu = p.locator("#burger");
+  const sidebar = p.locator("#sidebar");
+  const header = () =>
+    p.locator(".top .brandmark, .top strong, #burger").evaluateAll((elements) =>
+      elements.map((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        const { fontSize, fontWeight, color } = getComputedStyle(el);
+        return { x, y, width, height, fontSize, fontWeight, color };
+      }),
+    );
+  for (const width of [1440, 1920, 901, 900, 390, 320]) {
+    await p.setViewportSize({ width, height: 844 });
+    const compact = width <= 900;
+    await expect(menu).toHaveCount(compact ? 1 : 0);
+    await expect(sidebar).toBeVisible({ visible: !compact });
+    await p.locator(".top .brand").click();
+    await expect(p.locator("#rows")).toBeVisible();
+    const baseline = await header();
+    expect(baseline).toHaveLength(compact ? 3 : 2);
+    expect(baseline[0].x).toBeLessThanOrEqual(24);
+    if (compact)
+      expect(baseline[2].x + baseline[2].width).toBeGreaterThan(width - 24);
+    for (const index of [1, 2, 3, 0]) {
+      if (compact) await menu.click();
+      const link = p.locator("#nav button").nth(index);
+      await link.click();
+      await expect(link).toHaveAttribute("aria-current", "page");
+      await expect(sidebar).toBeVisible({ visible: !compact });
+      expect(await header()).toEqual(baseline);
+    }
+  }
+  await menu.click();
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await expect(menu).toHaveCount(0);
+  await expect(sidebar).toBeVisible();
+  await expect(p.locator("main")).not.toHaveAttribute("inert");
 });
