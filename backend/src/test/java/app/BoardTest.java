@@ -78,6 +78,51 @@ class BoardTest {
   }
 
   @Test
+  void profilesAreAtomicPrivateAndPreserveHistory() {
+    var other = randomUUID();
+    var before =
+        apply(
+            a,
+            company(),
+            role(app),
+            round(stage),
+            cmd("create", other, "company", null, Map.of("name", "Another", "status", "Active")));
+    var update =
+        cmd(
+            "profile",
+            co,
+            null,
+            null,
+            Map.of(
+                "name",
+                "New name",
+                "aliases",
+                "Old name",
+                "website",
+                "https://example.org",
+                "logoKey",
+                "a".repeat(64)));
+    for (var bad :
+        List.of(
+            cmd("profile", other, null, null, Map.of("logoKey", "../bad")),
+            cmd("profile", other, null, null, Map.of("status", "Closed")),
+            cmd("profile", other, null, null, Map.of("careers", "javascript:alert(1)")),
+            cmd("profile", app, null, null, Map.of("name", "changed")),
+            cmd("edit", other, null, null, Map.of("status", "Closed")),
+            update)) {
+      assertThrows(IllegalArgumentException.class, () -> apply(a, update, bad));
+      assertEquals(before, board.read(a));
+    }
+    assertThrows(EmptyResultDataAccessException.class, () -> apply(b, update));
+    var after = apply(a, update, cmd("profile", other, null, null, Map.of("industry", "Energy")));
+    assertEquals(before.revision() + 1, after.revision());
+    assertEquals("confidential", after.rows().get(0).fields().get("notes"));
+    assertEquals("New name", after.rows().get(0).fields().get("name"));
+    assertEquals(before.rows().subList(1, 3), after.rows().subList(1, 3));
+    assertEquals(before.catalogue(), after.catalogue());
+  }
+
+  @Test
   void pendingApprovalAndPrivateCascade() {
     apply(a, company());
     assertFalse(board.read(b).catalogue().stream().anyMatch(e -> e.name().contains(co.toString())));

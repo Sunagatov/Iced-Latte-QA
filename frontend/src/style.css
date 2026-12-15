@@ -614,6 +614,37 @@ h1 {
   font-size: 16px;
   font-weight: 800;
 }
+.logo-image {
+  overflow: hidden;
+  background: white;
+}
+.logo-image img {
+  object-fit: contain;
+  border-radius: 5px;
+}
+.company-profile,
+.company-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.company-profile {
+  grid-column: 1 / -1;
+}
+.company-links a {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.company-links a:hover {
+  text-decoration-thickness: 2px;
+}
+.pagecard .company-links {
+  margin: 10px 0 14px;
+}
 .indent {
   display: flex;
   align-items: center;

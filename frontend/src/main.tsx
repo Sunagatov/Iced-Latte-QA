@@ -4,7 +4,7 @@ import "./style.css";
 import { Board } from "./Board";
 import { Editor } from "./Editor";
 import { Exchange } from "./Exchange";
-import { Icon, Logo, Badge, Button, I18n, useT } from "./ui";
+import { Icon, Logo, CompanyLinks, Badge, Button, I18n, useT } from "./ui";
 import {
   identify,
   read,
@@ -279,6 +279,7 @@ function Workspace({ initial }: { initial: State }) {
                       <Logo row={r} />
                       <h3>{r.fields.name}</h3>
                       <p>{t(r.fields.industry || "Other")}</p>
+                      <CompanyLinks row={r} />
                       <Badge
                         status={
                           r.catalog

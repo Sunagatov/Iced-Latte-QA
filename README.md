@@ -147,6 +147,7 @@ When you are finished with the disposable board, `docker rm -fv intervia-readme-
 
 - **[Organise the board](frontend/src/Board.tsx)** – Pin a company, hide a row or use Shift+F10 to open its menu. Duplicate a stage to reuse its details and contact links.
 - **[Find an application](frontend/src/model.ts)** – Combine location, status, source and date filters. Salary thresholds use the selected currency. Custom statuses can count as active or closed.
+- **[Explore company profiles](frontend/src/Editor.tsx)** – Search by current or former names, see the company logo and open its website or careers page. Links open in a new tab without sending the tracker address.
 - **[Manage companies](backend/src/main/java/app/Board.java)** – Add a catalogue company or keep a new entry private while pending. Approval shares only the company name. Removing a personal entry preserves the catalogue.
 - **[Schedule interviews](backend/src/main/java/app/Rules.java)** – Dates can stand alone. Times follow Europe/London. The spring clock change skips an hour, and both occurrences of an autumn minute display the same local time.
 - **[Customise the view](frontend/src/main.tsx)** – Switch between English and Russian or light and dark mode. Print the visible board.
@@ -181,8 +182,13 @@ The [React client](frontend/src/transport.ts) and [Spring controllers](backend/s
 | GET | `/api/session` | Read sign-in options, authentication state and the CSRF token. |
 | POST | `/login` | Submit form fields `username` (the owner email) and `password`. |
 | GET | `/api/board` | Load the owner's records, catalogue, preferences and revision. |
+| GET | [`/api/logos/{key}`](backend/src/main/java/app/Logos.java) | Read a private WebP icon as the signed-in owner. |
 | POST | `/api/board` | Apply `commands` with a `revision` and a UUID in `request`. |
 | POST | `/logout` | Invalidate the session and clear its cookie. |
+
+A `profile` command updates an existing company by ID. Its `fields` may contain `name`, `aliases`, `industry`, `website`, `careers` and `logoKey`. A batch of profiles succeeds or fails as one revision. It leaves applications, contacts and interview stages intact.
+
+The optional logo mirror uses a read-only directory (`LOGO_DIRECTORY`, default `/app/company-logos`). Each file is named `<sha256>.webp` and limited to 64 KiB. PostgreSQL stores the digest. The client requests images from Intervia and shows initials if an image is missing. Keep company files, private bucket credentials and the mirror outside source control.
 
 A missing session on a board read returns `401`. An invalid CSRF token returns `403`. A stale revision returns `409` and invalid field values return `422`. Keep the tab open while retrying an interrupted save.
 

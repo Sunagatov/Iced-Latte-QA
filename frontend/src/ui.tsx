@@ -3,6 +3,7 @@ import {
   useContext,
   useLayoutEffect,
   useRef,
+  useState,
   type ReactNode,
 } from "react";
 import { paths, tone } from "./words";
@@ -31,9 +32,49 @@ export function Badge({ status }: { status: string }) {
 }
 export function Logo({ row }: { row: Row }) {
   const f = row.fields;
+  const [failed, setFailed] = useState("");
+  const key = f.logoKey;
+  if (key && /^[0-9a-f]{64}$/.test(key) && key !== failed) {
+    return (
+      <div className="logo logo-image">
+        <img
+          src={`/api/logos/${key}`}
+          alt=""
+          width="25"
+          height="25"
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(key)}
+        />
+      </div>
+    );
+  }
   return (
     <div className="logo" style={{ color: f.color || "var(--accent)" }}>
       {f.logo || f.name.slice(0, 2).toUpperCase()}
+    </div>
+  );
+}
+export function CompanyLinks({ row }: { row: Row }) {
+  const t = useT();
+  const links = [
+    ["Website", row.fields.website],
+    ["Careers page", row.fields.careers],
+  ].filter(([, url]) => url && /^https?:\/\//i.test(url));
+  if (!links.length) return null;
+  return (
+    <div className="company-links">
+      {links.map(([label, url]) => (
+        <a
+          key={label}
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          referrerPolicy="no-referrer"
+        >
+          {t(label)} <span aria-hidden="true">↗</span>
+        </a>
+      ))}
     </div>
   );
 }

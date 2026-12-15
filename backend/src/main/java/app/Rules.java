@@ -40,8 +40,8 @@ final class Rules {
   static final Map<String, String> FIELDS =
       Map.of(
           "company",
-              "status logo color industry category website careers size interest compensation"
-                  + " cooldown pinned hidden",
+              "status logo logoKey aliases color industry category website careers size interest"
+                  + " compensation cooldown pinned hidden",
           "application",
               "status jobId date priority location arrangement employment source url salaryMin"
                   + " salaryMax currency cv description recruiter hidden",
@@ -109,6 +109,8 @@ final class Rules {
       case "company" -> {
         check(COMPANY.contains(status), "Invalid company status");
         optional(f, "interest", PRIORITY);
+        check(f.getOrDefault("logoKey", "").matches("([0-9a-f]{64})?"), "Invalid logo key");
+        check(f.getOrDefault("aliases", "").length() <= 500, "Aliases too long");
         check(f.getOrDefault("color", "#6558d9").matches("#[a-fA-F0-9]{6}"), "Invalid colour");
       }
       case "contact" -> {

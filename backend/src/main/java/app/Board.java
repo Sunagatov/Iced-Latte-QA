@@ -124,10 +124,28 @@ class Board {
     State state = read(owner);
     var entries = new LinkedHashMap<UUID, Entry>();
     state.rows().forEach(e -> entries.put(e.id(), e));
+    boolean profiles = "profile".equals(change.commands().getFirst().action());
+    var profiled = new HashSet<UUID>();
     for (Command c : change.commands()) {
       if (change.commands().size() > 1)
-        check(Set.of("create", "merge").contains(c.action()), "Invalid batch");
+        check(
+            profiles
+                ? "profile".equals(c.action())
+                : Set.of("create", "merge").contains(c.action()),
+            "Invalid batch");
       switch (c.action()) {
+        case "profile" -> {
+          Entry company = existing(entries, c.id());
+          check(
+              "company".equals(company.kind())
+                  && profiled.add(c.id())
+                  && c.links() == null
+                  && !c.fields().isEmpty()
+                  && Set.of("name", "aliases", "website", "careers", "industry", "logoKey")
+                      .containsAll(c.fields().keySet()),
+              "Invalid company profile");
+          save(owner, state, entries, c);
+        }
         case "prefs" -> {
           check(
               c.fields().size() <= 32 && json.writeValueAsString(c.fields()).length() <= 500000,

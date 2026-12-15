@@ -204,3 +204,54 @@ test("touch navigation, persistent dark theme and Russian", async ({
   await idle(p);
   await p.close();
 });
+test("private company profiles preserve aliases, use local logos and fall back safely", async ({
+  page: p,
+}) => {
+  const key = "b".repeat(64);
+  const path = "/api/logos/" + key;
+  expect((await p.request.get(path)).status()).toBe(401);
+  await signIn(p);
+  expect((await p.request.get(path)).status()).toBe(404);
+  const name = "Company " + unique();
+  await add(p, name);
+  const row = p.locator(".row.company").filter({ hasText: name });
+  const id = await row.getAttribute("data-record-id");
+  const session = await (await p.request.get("/api/session")).json();
+  const board = await (await p.request.get("/api/board")).json();
+  const alias = "Former " + unique();
+  const update = await p.request.post("/api/board", {
+    headers: { "X-CSRF-TOKEN": session.csrf },
+    data: {
+      request: crypto.randomUUID(),
+      revision: board.revision,
+      commands: [
+        {
+          action: "profile",
+          id,
+          fields: {
+            aliases: alias,
+            logoKey: key,
+            website: "https://example.org/",
+            careers: "https://example.org/jobs",
+          },
+        },
+      ],
+    },
+  });
+  expect(update.status()).toBe(200);
+  await p.reload();
+  await p.locator("#search").fill(alias);
+  await expect(row.locator(".logo")).toHaveText("CO");
+  await row.locator(".row-actions button").click();
+  await action(p, "Open details");
+  await expect(p.locator("#drawer .company-links a")).toHaveCount(2);
+  await expect(p.locator("#drawer .company-links a").last()).toHaveAttribute(
+    "href",
+    "https://example.org/jobs",
+  );
+  await expect(p.locator("#drawer .company-links a").first()).toHaveAttribute(
+    "rel",
+    "noopener noreferrer",
+  );
+  await expect(p.locator("#f-aliases")).toHaveValue(alias);
+});

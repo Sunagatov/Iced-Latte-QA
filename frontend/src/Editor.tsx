@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import DOMPurify from "dompurify";
-import { Button, Drawer, useT } from "./ui";
+import { Button, Drawer, Logo, CompanyLinks, useT } from "./ui";
 import {
   priorities,
   sources,
@@ -431,6 +431,12 @@ export function Editor({
                 )}
               </>
             )}
+            {row && (
+              <div className="company-profile full">
+                <Logo row={row} />
+                <CompanyLinks row={row} />
+              </div>
+            )}
             {field("Company name", "name", "text", true)}
             {select("Status", "status", companyStatuses, "Watching")}
             {field("Industry", "industry", "text", false, "Technology", [
@@ -452,6 +458,7 @@ export function Editor({
               "",
               state.vocab.categories || [],
             )}
+            {field("Also known as", "aliases")}
             {field("Logo initials", "logo")}
           </>
         )}

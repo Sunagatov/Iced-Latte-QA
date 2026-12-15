@@ -296,6 +296,7 @@ export const ru: Record<string, string> = {
   "Expected compensation": "Ожидаемая зарплата",
   "Cooldown until": "Пауза до",
   Category: "Категория",
+  "Also known as": "Другие названия",
   "Logo initials": "Буквы логотипа",
   "Job ID": "Код вакансии",
   "Application date": "Дата отклика",
