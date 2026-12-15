@@ -22,7 +22,7 @@ import {
   type Edit,
 } from "./model";
 const pages = {
-  board: "Interview board",
+  board: "Interviews",
   catalogue: "Company catalogue",
   contacts: "Contacts",
   settings: "Settings",
@@ -38,11 +38,11 @@ const media = matchMedia("(max-width:900px)");
 function Brand() {
   return (
     <>
-      <div className="brandmark">
+      <span className="brandmark" aria-hidden="true">
         <svg viewBox="0 0 24 24">
           <path d="M5 19V5h5v14zM14 19v-9h5v9M14 5h5" />
         </svg>
-      </div>
+      </span>
       <strong>
         intervia<span style={{ color: "var(--accent)" }}>.</span>
       </strong>
@@ -127,7 +127,9 @@ function Workspace({ initial }: { initial: State }) {
     [writer] = useState(() => new Writer(initial.revision, setState, setError));
   const [edit, setEdit] = useState<Edit>(),
     [exchange, setExchange] = useState(""),
+    [narrow, setNarrow] = useState(media.matches),
     [mobile, setMobile] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const [deleting, setDeleting] = useState<Row>(),
     dialog = useRef<HTMLDialogElement>(null);
   const { get } = tree(state.rows);
@@ -138,9 +140,15 @@ function Workspace({ initial }: { initial: State }) {
     void writer.send([{ action: "prefs", fields: p.current }]);
   }
   useEffect(() => {
-    const reset = () => setMobile(false);
+    const reset = () => {
+      setNarrow(media.matches);
+      setMobile(false);
+    };
     const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") reset();
+      if (e.key === "Escape" && mobile) {
+        setMobile(false);
+        menuButton.current?.focus();
+      }
     };
     const unload = (e: BeforeUnloadEvent) => {
       if (writer.queue.length) {
@@ -155,7 +163,7 @@ function Workspace({ initial }: { initial: State }) {
       window.removeEventListener("keydown", esc);
       window.removeEventListener("beforeunload", unload);
     };
-  }, [writer]);
+  }, [writer, mobile]);
   useEffect(() => {
     document.documentElement.lang = prefs.lang || "en";
     document.body.classList.toggle("dark", prefs.theme === "dark");
@@ -167,9 +175,10 @@ function Workspace({ initial }: { initial: State }) {
   function nav(key: Page) {
     setPage(key);
     setMobile(false);
+    window.scrollTo(0, 0);
   }
   function sidebar() {
-    if (media.matches) setMobile(!mobile);
+    if (narrow) setMobile(!mobile);
     else change({ folded: prefs.folded ? "" : "1" });
   }
   const theme = prefs.theme === "dark";
@@ -192,18 +201,29 @@ function Workspace({ initial }: { initial: State }) {
   return (
     <I18n.Provider value={t}>
       <div className="shell">
-        <aside className={"side " + (mobile ? "open" : "")} id="sidebar">
-          <div className="brand">
+        <header className="top">
+          <button
+            type="button"
+            className="brand"
+            onClick={() => nav("board")}
+            aria-label={t("Intervia home")}
+          >
             <Brand />
-            <button
-              type="button"
-              className="sidebar-close iconbtn"
-              aria-label={t("Close menu")}
-              onClick={sidebar}
-            >
-              <Icon name="x" />
-            </button>
-          </div>
+          </button>
+          <button
+            type="button"
+            ref={menuButton}
+            id="burger"
+            className="iconbtn burger"
+            aria-label={t(mobile ? "Close menu" : "Toggle sidebar")}
+            aria-expanded={narrow ? mobile : !prefs.folded}
+            aria-controls="sidebar"
+            onClick={sidebar}
+          >
+            <Icon name={mobile ? "x" : "menu"} />
+          </button>
+        </header>
+        <aside className={"side " + (mobile ? "open" : "")} id="sidebar">
           <nav className="nav" id="nav">
             {(Object.keys(pages) as Page[]).map((k) => (
               <button
@@ -231,25 +251,12 @@ function Workspace({ initial }: { initial: State }) {
         </aside>
         <button
           type="button"
-          aria-label={t("Close menu")}
+          aria-hidden="true"
+          tabIndex={-1}
           className={"nav-backdrop " + (mobile ? "show" : "")}
           onClick={() => setMobile(false)}
         />
-        <main className="main">
-          <header className="top">
-            <button
-              type="button"
-              id="burger"
-              className="iconbtn burger"
-              aria-label={t("Toggle sidebar")}
-              aria-expanded={media.matches ? mobile : !prefs.folded}
-              aria-controls="sidebar"
-              onClick={sidebar}
-            >
-              <Icon name="menu" />
-            </button>
-            <h1 id="pageTitle">{t(pages[page])}</h1>
-          </header>
+        <main className="main" inert={mobile}>
           <div className="content" id="content">
             {page === "board" && (
               <Board
@@ -264,6 +271,7 @@ function Workspace({ initial }: { initial: State }) {
             {page === "catalogue" && (
               <>
                 <div className="page-top-actions">
+                  <h1>{t(pages[page])}</h1>
                   <button
                     type="button"
                     className="btn compact add-company"
@@ -341,6 +349,7 @@ function Workspace({ initial }: { initial: State }) {
             {page === "contacts" && (
               <>
                 <div className="page-top-actions">
+                  <h1>{t(pages[page])}</h1>
                   <Button
                     icon="plus"
                     label="New contact"
@@ -367,6 +376,9 @@ function Workspace({ initial }: { initial: State }) {
                   ))}
                 </div>
               </>
+            )}
+            {page === "settings" && (
+              <h1 className="settings-title">{t(pages[page])}</h1>
             )}
             {page === "settings" && (
               <Settings

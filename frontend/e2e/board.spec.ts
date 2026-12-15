@@ -45,6 +45,12 @@ test("hierarchy, keyboard, save on close, duplicate, drag, filters, deletion cou
   const name = "Example " + unique();
   await add(p, name);
   const company = p.locator(".row.company").filter({ hasText: name });
+  await expect(company).toHaveAttribute("data-tone", "purple");
+  await company.locator(".record-name").click();
+  await p.locator("#f-status").selectOption("Cooldown");
+  await p.keyboard.press("Escape");
+  await expect(company).toHaveAttribute("data-tone", "orange");
+  await expect(company.locator(".badge")).toHaveText("Cooldown");
   await company.focus();
   await p.keyboard.press("Shift+F10");
   await expect(p.locator("#menu button").first()).toBeFocused();
@@ -53,8 +59,22 @@ test("hierarchy, keyboard, save on close, duplicate, drag, filters, deletion cou
   await company.click({ button: "right" });
   await action(p, "Add application");
   await p.locator("#f-name").fill(name + " engineer");
+  await p.locator("#f-status").selectOption("In progress");
   await p.getByText("Create", { exact: true }).click();
   const role = p.locator(".row.application").filter({ hasText: name });
+  await expect(role).toHaveAttribute("data-tone", "blue");
+  await expect(role.locator(".badge")).toHaveText("In progress");
+  await p.mouse.move(0, 0);
+  await expect
+    .poll(async () => {
+      const colors = await Promise.all(
+        [company, role].map((row) =>
+          row.evaluate((el) => getComputedStyle(el).backgroundColor),
+        ),
+      );
+      return new Set(colors).size;
+    })
+    .toBe(2);
   await role.locator(".row-actions button").click();
   await action(p, "Add stage");
   await p.locator("#f-name").fill("Live coding " + name);
@@ -66,6 +86,7 @@ test("hierarchy, keyboard, save on close, duplicate, drag, filters, deletion cou
   await p.locator("#f-duration").fill("45");
   await p.getByText("Create", { exact: true }).click();
   const stages = p.locator(".row.stage").filter({ hasText: name });
+  await expect(stages.first()).not.toHaveAttribute("data-tone");
   await expect(stages.first()).toContainText("14:30");
   await stages.first().click();
   await p.locator("#f-questions").fill("опрос " + name);
@@ -193,7 +214,22 @@ test("touch navigation, persistent dark theme and Russian", async ({
   await idle(p);
   await p.reload();
   await expect(p.locator("body")).toHaveClass(/dark/);
-  await expect(p.locator("#pageTitle")).toHaveText("Собеседования");
+  await expect(p.getByRole("tree", { name: "Собеседования" })).toBeVisible();
+  await expect(p.locator(".top .brand")).toHaveText("intervia.");
+  await expect(p.locator(".top h1")).toHaveCount(0);
+  await expect(p.locator("#burger")).toHaveAttribute("aria-expanded", "false");
+  const home = await p.locator(".top .brand").boundingBox();
+  const menu = await p.locator("#burger").boundingBox();
+  expect(home!.x).toBeLessThan(24);
+  expect(menu!.x + menu!.width).toBeGreaterThan(296);
+  await p.locator("#burger").tap();
+  await expect(p.locator("#burger")).toHaveAttribute("aria-expanded", "true");
+  await p.locator("#nav button").nth(1).tap();
+  await expect(p.locator(".page-top-actions h1")).toHaveText(
+    "Каталог компаний",
+  );
+  await p.locator(".top .brand").tap();
+  await expect(p.locator("#rows")).toBeVisible();
   expect(
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   ).toBe(true);

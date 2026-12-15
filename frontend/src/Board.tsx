@@ -21,6 +21,7 @@ import {
   type Commit,
 } from "./model";
 import {
+  tone,
   companyStatuses,
   appStatuses,
   stageStatuses,
@@ -384,6 +385,7 @@ export function Board({
         aria-level={isCompany ? 1 : stage ? 3 : 2}
         tabIndex={0}
         data-record-id={id}
+        data-tone={stage ? undefined : tone(f.status)}
         aria-expanded={stage ? undefined : expanded}
         onClick={(e) => {
           if (!(e.target as Element).closest("button")) activate();
@@ -629,12 +631,7 @@ export function Board({
             </div>
             <div />
           </div>
-          <div
-            id="rows"
-            role="tree"
-            tabIndex={-1}
-            aria-label={t("Interview board")}
-          >
+          <div id="rows" role="tree" tabIndex={-1} aria-label={t("Interviews")}>
             {rows.length ? (
               rows.map(renderRow)
             ) : (

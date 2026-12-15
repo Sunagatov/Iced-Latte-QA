@@ -112,7 +112,8 @@ export const industries = [
   "Other",
 ];
 export const ru: Record<string, string> = {
-  "Interview board": "Собеседования",
+  Interviews: "Собеседования",
+  "Intervia home": "На главную Intervia",
   "Company catalogue": "Каталог компаний",
   Contacts: "Контакты",
   Settings: "Настройки",

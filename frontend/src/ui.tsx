@@ -25,7 +25,7 @@ export function Icon({ name }: { name: string }) {
 export function Badge({ status }: { status: string }) {
   const t = useT();
   return status ? (
-    <span className={"badge " + tone(status)} title={t(status)}>
+    <span className="badge" data-tone={tone(status)} title={t(status)}>
       {t(status)}
     </span>
   ) : null;
