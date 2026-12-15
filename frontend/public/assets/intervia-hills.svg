@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 936 212" preserveAspectRatio="none">
+ <defs>
+  <radialGradient id="sky" cx=".51" cy=".43" r=".70"><stop stop-color="#ffe7dc"/><stop offset=".42" stop-color="#fff1f1"/><stop offset=".77" stop-color="#f4efff"/><stop offset="1" stop-color="#e7e8fd"/></radialGradient>
+  <linearGradient id="far"><stop stop-color="#d3d5ff"/><stop offset=".16" stop-color="#bfc2fc"/><stop offset=".48" stop-color="#f0dffd"/><stop offset=".65" stop-color="#f9dce8"/><stop offset="1" stop-color="#c5c9fa"/></linearGradient>
+  <linearGradient id="mid" x2="0" y2="1"><stop stop-color="#989fe5"/><stop offset="1" stop-color="#c0caff"/></linearGradient>
+  <linearGradient id="mist" x2="0" y2="1"><stop stop-color="white" stop-opacity="0"/><stop offset=".38" stop-color="white" stop-opacity=".02"/><stop offset=".77" stop-color="white" stop-opacity=".77"/><stop offset="1" stop-color="white"/></linearGradient>
+  <filter id="rough" x="-5%" y="-10%" width="110%" height="120%"><feTurbulence baseFrequency=".044 .06" numOctaves="4" type="fractalNoise" result="z"/><feDisplacementMap in="SourceGraphic" in2="z" scale="6" xChannelSelector="R" yChannelSelector="G"/></filter>
+  <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".62" numOctaves="3" stitchTiles="stitch"/></filter>
+ </defs>
+ <rect width="936" height="212" fill="url(#sky)"/>
+ <g filter="url(#rough)">
+ <path fill="url(#far)" d="M-20 73 L33 57 59 61 93 52 128 39 146 36 171 44 187 51 206 53 226 67 247 71 260 78 273 80 290 90 321 99 354 109 368 106 430 120 527 100 543 103 584 87 605 93 626 92 673 105 737 98 789 111 835 92 873 88 903 94 950 84V240H-20Z"/>
+ <path fill="#d3d5fb" d="M-20 105 60 81 97 79 180 94 231 121 272 124 307 123 340 113 363 121 404 129 472 118 514 101 537 101 572 112 610 120 654 117 718 107 767 99 796 89 837 99 873 113 950 91V240H-20Z"/>
+ <path fill="#b5bbf7" d="M950 112 895 96 842 90 786 77 768 82 742 87 710 93 673 112 649 120 604 135 577 143 558 151 531 153 500 157 392 153 259 190V232H950Z"/>
+ <path fill="url(#mid)" d="M-20 85 11 82 41 74 60 71 75 72 100 84 135 102 177 115 210 123 231 120 259 122 293 136 333 151 372 148 432 165 537 190 623 171 657 164 703 147 732 139 760 127 792 116 834 128 859 124 888 113 950 92V230H-20Z"/>
+ </g>
+ <rect width="936" height="212" filter="url(#grain)" opacity=".058"/>
+ <rect width="936" height="212" fill="url(#mist)"/>
+</svg>

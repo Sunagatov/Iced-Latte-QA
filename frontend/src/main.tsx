@@ -4,7 +4,11 @@ import "./style.css";
 import { Board } from "./Board";
 import { Editor } from "./Editor";
 import { Exchange } from "./Exchange";
-import { Icon, Logo, CompanyLinks, Badge, Button, I18n, useT } from "./ui";
+import { Icon, Button, I18n } from "./ui";
+import { Directory } from "./Directory";
+import { Settings } from "./Settings";
+import { Menu, X } from "lucide-react";
+import "./library.css";
 import {
   identify,
   read,
@@ -23,7 +27,7 @@ import {
 } from "./model";
 const pages = {
   board: "Interviews",
-  catalogue: "Company catalogue",
+  catalogue: "Companies",
   contacts: "Contacts",
   settings: "Settings",
 };
@@ -161,6 +165,20 @@ function Workspace({ initial, owner }: { initial: State; owner: boolean }) {
     [exchange, setExchange] = useState(""),
     [narrow, setNarrow] = useState(media.matches),
     [mobile, setMobile] = useState(false);
+  const library = page !== "board";
+  const [navigation, setNavigation] = useState(0);
+  const [systemDark, setSystemDark] = useState(
+    () => matchMedia("(prefers-color-scheme:dark)").matches,
+  );
+  useEffect(() => {
+    const scheme = matchMedia("(prefers-color-scheme:dark)");
+    const apply = () => setSystemDark(scheme.matches);
+    scheme.addEventListener("change", apply);
+    return () => scheme.removeEventListener("change", apply);
+  }, []);
+  const theme =
+    prefs.theme === "dark" ||
+    ((!prefs.theme || prefs.theme === "system") && systemDark);
   const menuButton = useRef<HTMLButtonElement>(null);
   const [deleting, setDeleting] = useState<Row>(),
     dialog = useRef<HTMLDialogElement>(null);
@@ -198,22 +216,23 @@ function Workspace({ initial, owner }: { initial: State; owner: boolean }) {
   }, [writer, mobile]);
   useEffect(() => {
     document.documentElement.lang = prefs.lang || "en";
-    document.body.classList.toggle("dark", prefs.theme === "dark");
+    document.body.classList.toggle("dark", theme);
     document.body.classList.toggle("sidebar-collapsed", !!prefs.folded);
-  }, [prefs]);
+  }, [prefs, theme]);
   useEffect(() => {
     if (deleting) dialog.current?.showModal();
   }, [deleting]);
   function nav(key: Page) {
     setPage(key);
+    setNavigation((n) => n + 1);
     setMobile(false);
     window.scrollTo(0, 0);
   }
   function sidebar() {
-    if (narrow) setMobile(!mobile);
+    if (narrow || library) setMobile(!mobile);
     else change({ folded: prefs.folded ? "" : "1" });
   }
-  const theme = prefs.theme === "dark";
+
   const apps = deleting?.kind === "company" ? get(deleting.id) : [];
   const stages =
     deleting?.kind === "application"
@@ -232,29 +251,68 @@ function Workspace({ initial, owner }: { initial: State; owner: boolean }) {
   const commit = writer.send;
   return (
     <I18n.Provider value={t}>
-      <div className="shell">
-        <header className="top">
-          <button
-            type="button"
-            className="brand"
-            onClick={() => nav("board")}
-            aria-label={t("Intervia home")}
-          >
-            <Brand />
-          </button>
-          <button
-            type="button"
-            ref={menuButton}
-            id="burger"
-            className="iconbtn burger"
-            aria-label={t(mobile ? "Close menu" : "Toggle sidebar")}
-            aria-expanded={narrow ? mobile : !prefs.folded}
-            aria-controls="sidebar"
-            onClick={sidebar}
-          >
-            <Icon name={mobile ? "x" : "menu"} />
-          </button>
-        </header>
+      <div className={library ? "shell library-shell" : "shell"}>
+        {library ? (
+          <div className="library top" role="banner">
+            <div className="library-bar">
+              <button
+                className="lib-brand"
+                aria-label={t("Intervia home")}
+                onClick={() => nav("board")}
+              >
+                <span aria-hidden="true">i</span>
+                <strong>
+                  intervia<em>.</em>
+                </strong>
+              </button>
+              <nav aria-label={t("Workspace")} inert={mobile}>
+                {(["contacts", "catalogue", "settings"] as const).map((k) => (
+                  <button
+                    key={k}
+                    aria-current={page === k ? "page" : undefined}
+                    onClick={() => nav(k)}
+                  >
+                    {t(pages[k])}
+                  </button>
+                ))}
+              </nav>
+              <button
+                id="burger"
+                ref={menuButton}
+                aria-label={t(mobile ? "Close menu" : "Menu")}
+                className="round mainmenu"
+                aria-expanded={mobile}
+                aria-controls="sidebar"
+                onClick={sidebar}
+              >
+                {mobile ? <X /> : <Menu />}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <header className="top">
+            <button
+              type="button"
+              className="brand"
+              onClick={() => nav("board")}
+              aria-label={t("Intervia home")}
+            >
+              <Brand />
+            </button>
+            <button
+              type="button"
+              ref={menuButton}
+              id="burger"
+              className="iconbtn burger"
+              aria-label={t(mobile ? "Close menu" : "Toggle sidebar")}
+              aria-expanded={narrow ? mobile : !prefs.folded}
+              aria-controls="sidebar"
+              onClick={sidebar}
+            >
+              <Icon name={mobile ? "x" : "menu"} />
+            </button>
+          </header>
+        )}
         <aside className={"side " + (mobile ? "open" : "")} id="sidebar">
           <nav className="nav" id="nav">
             {(Object.keys(pages) as Page[]).map((k) => (
@@ -288,9 +346,9 @@ function Workspace({ initial, owner }: { initial: State; owner: boolean }) {
           className={"nav-backdrop " + (mobile ? "show" : "")}
           onClick={() => setMobile(false)}
         />
-        <main className="main" inert={mobile}>
-          <div className="content" id="content">
-            {page === "board" && (
+        {!library ? (
+          <main className="main" inert={mobile}>
+            <div className="content" id="content">
               <Board
                 state={state}
                 p={prefs}
@@ -299,129 +357,17 @@ function Workspace({ initial, owner }: { initial: State; owner: boolean }) {
                 edit={setEdit}
                 remove={setDeleting}
               />
-            )}
-            {page === "catalogue" && (
-              <>
-                <div className="page-top-actions">
-                  <h1>{t(pages[page])}</h1>
-                  <button
-                    type="button"
-                    className="btn compact add-company"
-                    aria-label={t("New company")}
-                    onClick={() => setEdit({ kind: "company" })}
-                  >
-                    <Icon name="plus" />
-                  </button>
-                </div>
-                <div className="pagecards">
-                  {get("company").map((r) => (
-                    <article className="pagecard" key={r.id}>
-                      <Logo row={r} />
-                      <h3>{r.fields.name}</h3>
-                      <p>{t(r.fields.industry || "Other")}</p>
-                      <CompanyLinks row={r} />
-                      <Badge
-                        status={
-                          r.catalog
-                            ? "Approved"
-                            : r.review === "rejected"
-                              ? "Rejected"
-                              : "Pending approval"
-                        }
-                      />
-                      <div className="actions-pair">
-                        <Button
-                          label="Edit"
-                          icon="edit"
-                          click={() => setEdit({ kind: "company", row: r })}
-                        />
-                        {owner &&
-                          r.review === "pending" &&
-                          (["approve", "reject"] as const).map((action) => (
-                            <Button
-                              key={action}
-                              label={action}
-                              click={() => {
-                                if (
-                                  confirm(
-                                    t(
-                                      action === "approve"
-                                        ? "Share only this name in the catalogue?"
-                                        : "Reject this submission?",
-                                    ) +
-                                      " " +
-                                      r.fields.name,
-                                  )
-                                )
-                                  void commit([{ id: r.id, action }]);
-                              }}
-                            />
-                          ))}
-                      </div>
-                    </article>
-                  ))}
-                  {state.catalogue
-                    .filter(
-                      (c) => !get("company").some((r) => r.catalog === c.id),
-                    )
-                    .map((c) => (
-                      <article className="pagecard" key={c.id}>
-                        <h3>{c.name}</h3>
-                        <Button
-                          label="Add to board"
-                          icon="plus"
-                          click={() =>
-                            setEdit({ kind: "company", canonical: c })
-                          }
-                        />
-                      </article>
-                    ))}
-                </div>
-              </>
-            )}
-            {page === "contacts" && (
-              <>
-                <div className="page-top-actions">
-                  <h1>{t(pages[page])}</h1>
-                  <Button
-                    icon="plus"
-                    label="New contact"
-                    click={() => setEdit({ kind: "contact" })}
-                  />
-                </div>
-                <div className="pagecards">
-                  {get("contact").map((r) => (
-                    <article key={r.id} className="pagecard">
-                      <div className="avatar">{r.fields.name[0]}</div>
-                      <h3>{r.fields.name}</h3>
-                      <p>
-                        {[r.fields.position, r.fields.company]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                      <p>{r.fields.email}</p>
-                      <Button
-                        label="Edit"
-                        icon="edit"
-                        click={() => setEdit({ kind: "contact", row: r })}
-                      />
-                    </article>
-                  ))}
-                </div>
-              </>
-            )}
-            {page === "settings" && (
-              <h1 className="settings-title">{t(pages[page])}</h1>
-            )}
-            {page === "settings" && (
+            </div>
+          </main>
+        ) : (
+          <div className="library" inert={mobile}>
+            {page === "settings" ? (
               <Settings
                 state={state}
+                prefs={prefs}
                 change={change}
-                lang={prefs.lang || "en"}
                 exchange={setExchange}
-                add={(kind, fields) =>
-                  void commit([{ action: "vocab", kind, fields }])
-                }
+                commit={commit}
                 signout={async () => {
                   if (!writer.queue.length)
                     try {
@@ -432,9 +378,19 @@ function Workspace({ initial, owner }: { initial: State; owner: boolean }) {
                   else setError(425);
                 }}
               />
+            ) : (
+              <Directory
+                key={navigation}
+                page={page}
+                setPage={setPage}
+                state={state}
+                edit={setEdit}
+                commit={commit}
+                owner={owner}
+              />
             )}
           </div>
-        </main>
+        )}
       </div>
       {edit && (
         <Editor
@@ -531,97 +487,6 @@ function Workspace({ initial, owner }: { initial: State; owner: boolean }) {
         </div>
       )}
     </I18n.Provider>
-  );
-}
-function Settings({
-  state,
-  lang,
-  change,
-  exchange,
-  add,
-  signout,
-}: {
-  state: State;
-  lang: string;
-  change: (f: Fields) => void;
-  exchange: (s: string) => void;
-  add: (k: string, v: Fields) => void;
-  signout: () => void;
-}) {
-  const t = useT();
-  function create(k: string, label: string) {
-    const name = prompt(t(label))?.trim();
-    if (!name) return;
-    add(k, {
-      name,
-      closed:
-        k === "statuses" && confirm(t("Treat this status as closed?"))
-          ? "true"
-          : "false",
-    });
-  }
-  return (
-    <div className="pagecards">
-      <article className="pagecard">
-        <h3>{t("Language")}</h3>
-        <p>{t("Choose your preferred language.")}</p>
-        <label className="field">
-          <select
-            className="lang settings-language"
-            id="lang"
-            aria-label={t("Language")}
-            value={lang}
-            onChange={(e) => change({ lang: e.target.value })}
-          >
-            <option value="en">English</option>
-            <option value="ru">Русский</option>
-          </select>
-        </label>
-      </article>
-      <article className="pagecard">
-        <h3>{t("Custom application status")}</h3>
-        <p>
-          {state.vocab.statuses?.join(", ") || t("No custom statuses yet.")}
-        </p>
-        <Button
-          label="Add status"
-          icon="plus"
-          click={() => create("statuses", "New application status")}
-        />
-      </article>
-      <article className="pagecard">
-        <h3>{t("Data management")}</h3>
-        <p>{t("Import or export recruitment records.")}</p>
-        <div className="actions-pair">
-          <Button
-            label="Import"
-            icon="upload"
-            click={() => exchange("import")}
-          />
-          <Button
-            label="Export"
-            icon="download"
-            click={() => exchange("export")}
-          />
-        </div>
-      </article>
-      <article className="pagecard">
-        <h3>{t("Personal account")}</h3>
-        <p>{t("Times use Europe/London.")}</p>
-        <Button label="Sign out" click={signout} />
-      </article>
-      {[
-        ["types", "Stage type"],
-        ["industries", "Industry"],
-        ["categories", "Category"],
-      ].map(([k, l]) => (
-        <article key={k} className="pagecard">
-          <h3>{t(l)}</h3>
-          <p>{state.vocab[k]?.join(", ") || "—"}</p>
-          <Button label="Add" icon="plus" click={() => create(k, l)} />
-        </article>
-      ))}
-    </div>
   );
 }
 const root = createRoot(document.getElementById("root")!);

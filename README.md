@@ -47,6 +47,10 @@
 
 Intervia keeps a job search organised around **companies → applications → interview stages**. Each application has its own timeline, contacts and notes, even when you apply for several roles at the same company.
 
+In **Contacts** and **Companies**, press `/` to search. Choose a name to see linked applications and interview stages. On a phone, **Back** returns to the same search and scroll position. Owners can stage company name approvals under **Review** and undo them before choosing **Save decisions**. Only approved names enter the shared catalogue.
+
+Use **Settings** to follow the system theme or choose light or dark mode, switch languages, manage interview options and import or export CSV files.
+
 Use **Department**, **Team** and **Grade** to distinguish positions. Enter a **Referral person** or pick a name from your contacts. When the name matches exactly one contact, the editor links that contact to the application. Paste the URL of a conversation into **Gmail thread** to open it from the application later. The link requires access to the mailbox.
 
 Open **Upcoming interviews** to prepare for the next round. Choose an **Interview format** for each stage. After the interview, record the questions, score and feedback. Use **Waiting for feedback** to find the applications that need a follow-up.

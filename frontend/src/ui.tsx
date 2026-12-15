@@ -30,13 +30,20 @@ export function Badge({ status }: { status: string }) {
     </span>
   ) : null;
 }
-export function Logo({ row }: { row: Row }) {
+export function Logo({
+  row,
+  directory = false,
+}: {
+  row: Row;
+  directory?: boolean;
+}) {
   const f = row.fields;
   const [failed, setFailed] = useState("");
   const key = f.logoKey;
+  const name = directory ? "mark" : "logo";
   if (key && /^[0-9a-f]{64}$/.test(key) && key !== failed) {
     return (
-      <div className="logo logo-image">
+      <span aria-hidden="true" className={name + " logo-image"}>
         <img
           src={`/api/logos/${key}`}
           alt=""
@@ -46,13 +53,17 @@ export function Logo({ row }: { row: Row }) {
           decoding="async"
           onError={() => setFailed(key)}
         />
-      </div>
+      </span>
     );
   }
   return (
-    <div className="logo" style={{ color: f.color || "var(--accent)" }}>
+    <span
+      aria-hidden="true"
+      className={name}
+      style={{ color: f.color || "var(--accent)" }}
+    >
       {f.logo || f.name.slice(0, 2).toUpperCase()}
-    </div>
+    </span>
   );
 }
 export function CompanyLinks({ row }: { row: Row }) {

@@ -157,11 +157,12 @@ export function Editor({
       return fail("Enter a date.");
     if (!row) setBusy(true);
     const seq = sequence.current;
+    const id = row?.id || crypto.randomUUID();
     const ok = await commit([
       {
         action: row ? "edit" : "create",
         kind,
-        id: row?.id || crypto.randomUUID(),
+        id,
         parent: parent?.id,
         fields,
         links,
@@ -176,6 +177,7 @@ export function Editor({
     setBusy(false);
     if (ok && !row) {
       created(spec);
+      spec.onCreated?.(id);
       close();
     }
     return ok;
@@ -600,7 +602,14 @@ export function Editor({
         {kind === "contact" && (
           <>
             {field("Name", "name", "text", true)}
-            {field("Company", "company")}
+            {field(
+              "Company",
+              "company",
+              "text",
+              false,
+              "",
+              get("company").map((c) => c.fields.name),
+            )}
             {field("Position", "position")}
             {field("Email", "email", "email")}
             {field("Telephone", "phone", "tel")}

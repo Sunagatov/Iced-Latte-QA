@@ -35,6 +35,10 @@ test("authentication, CSRF and logout", async ({ page: p }) => {
   expect(res.headers()["cache-control"]).toContain("no-store");
   await p.locator("#nav button").last().click();
   await p.getByText("Sign out", { exact: true }).click();
+  await p
+    .locator("dialog")
+    .getByRole("button", { name: "Sign out", exact: true })
+    .click();
   await expect(p.locator("[name=password]")).toBeVisible();
   expect((await p.request.get("/api/board")).status()).toBe(401);
 });
@@ -189,7 +193,7 @@ test("debounce, recover lost response, invalid input and competing session", asy
 test("review, import and report", async ({ page: p }) => {
   await signIn(p);
   await p.locator("#nav button").last().click();
-  await p.getByText("Import", { exact: true }).click();
+  await p.getByText("Import CSV", { exact: true }).click();
   const name = "Import " + unique();
   await p.locator("#csvFile").setInputFiles({
     name: "test.csv",
@@ -208,7 +212,7 @@ test("review, import and report", async ({ page: p }) => {
   await p.getByText("Confirm import", { exact: true }).click();
   await expect(p.locator("#drawerBody")).toContainText("Created 1");
   await p.keyboard.press("Escape");
-  await p.getByText("Export", { exact: true }).click();
+  await p.getByText("Export CSV", { exact: true }).click();
   const download = p.waitForEvent("download");
   await p.getByText("Download CSV").click();
   const stream = await (await download).createReadStream();
@@ -246,10 +250,8 @@ test("touch navigation, persistent dark theme and Russian", async ({
   await p.locator("#burger").tap();
   await expect(p.locator("#burger")).toHaveAttribute("aria-expanded", "true");
   await p.locator("#nav button").nth(1).tap();
-  await expect(p.locator(".page-top-actions h1")).toHaveText(
-    "Каталог компаний",
-  );
-  await p.locator(".top .brand").tap();
+  await expect(p.locator(".pageheading h1")).toContainText("Компании");
+  await p.locator(".top .lib-brand").tap();
   await expect(p.locator("#rows")).toBeVisible();
   expect(
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -352,4 +354,101 @@ test("Google sign-in and registration appear only when configured", async ({
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     320,
   );
+});
+test("search, linked profiles, review, preferences and mobile back", async ({
+  page: p,
+}) => {
+  await signIn(p);
+  const company = "Studio " + unique(),
+    contact = "Rey " + unique(),
+    job = "Engineer " + unique();
+  await add(p, company);
+  await p.locator("#nav button").nth(2).click();
+  const button = (name: string) => p.getByRole("button", { name, exact: true });
+  const tab = (i: number) =>
+    p.locator(".library-bar nav button").nth(i).click();
+  async function navigation() {
+    const logo = await p.locator(".lib-brand").boundingBox();
+    const menu = await p.locator("#burger").boundingBox();
+    expect(logo!.x).toBeLessThan(p.viewportSize()!.width * 0.08);
+    expect(menu!.x + menu!.width).toBeGreaterThan(
+      p.viewportSize()!.width * 0.92,
+    );
+    expect(
+      await p
+        .locator(".library-bar")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+  }
+  await navigation();
+  await button("New contact").click();
+  await p.locator("#f-name").fill(contact);
+  await p.locator("#f-company").fill(company);
+  await p.locator("#f-email").fill("rey@example.test");
+  await button("Create").click();
+  const heading = p.locator(".profile h2");
+  await expect(heading).toHaveText(contact);
+  await p.locator("button.property").click();
+  await expect(heading).toHaveText(company);
+  await expect(p.locator(".person")).toContainText(contact);
+  await p.locator(".review").click();
+  const row = p.locator(".decision").filter({ hasText: company });
+  await row.getByText(/approve/i).click();
+  await row.getByText("Undo").click();
+  await expect(p.locator("dialog footer .lib-primary")).toBeDisabled();
+  await row.getByText(/approve/i).click();
+  await p.locator("dialog footer .lib-primary").click();
+  await expect(p.locator("dialog")).toHaveCount(0);
+  await button("Filter").click();
+  await button("Approved").click();
+  await p.locator(".query input").fill(company);
+  await expect(p.locator(".entry")).toHaveCount(1);
+  await p.locator(".lib-brand").click();
+  await p
+    .locator(".row.company")
+    .filter({ hasText: company })
+    .locator(".row-actions button")
+    .click();
+  await action(p, "Add application");
+  await p.locator("#f-name").fill(job);
+  await p.locator("#links").selectOption({ label: contact + " · " + company });
+  await button("Create").click();
+  await expect(p.locator("#drawer")).toHaveCount(0);
+  await p.locator("#nav button").nth(2).click();
+  await p.keyboard.press("/");
+  await p.keyboard.type(contact);
+  await expect(p.locator(".job")).toContainText(job);
+  await p.locator(".job").click();
+  await expect(p.locator("#f-name")).toHaveValue(job);
+  await p.keyboard.press("Escape");
+  await p.setViewportSize({ width: 390, height: 844 });
+  await tab(0);
+  await navigation();
+  await p.locator(".query input").fill(contact);
+  await p.locator(".entry").click();
+  await p.locator("button.property").click();
+  await expect(heading).toHaveText(company);
+  await button("Back").click();
+  await expect(heading).toHaveText(contact);
+  await button("Back").click();
+  await expect(p.locator(".query input")).toHaveValue(contact);
+  await expect(p.locator(".entry")).toBeFocused();
+  await tab(2);
+  await button("Dark").click();
+  await expect(p.locator("body")).toHaveClass(/dark/);
+  await button("System").click();
+  await button("Application statuses").click();
+  const status = "Archived " + unique();
+  await p.locator("dialog [name=name]").fill(status);
+  await p.locator("dialog [name=closed]").check();
+  await button("Add").click();
+  await expect(p.locator(".options")).toContainText(status);
+  await p.keyboard.press("Escape");
+  await idle(p);
+  const board = await (await p.request.get("/api/board")).json();
+  expect(board.prefs.theme).toBe("system");
+  expect(board.vocab.terminal).toContain(status);
+  expect(
+    board.catalogue.find((c: { name: string }) => c.name === company)?.details,
+  ).toEqual({});
 });

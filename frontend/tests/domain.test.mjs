@@ -190,3 +190,33 @@ test("report includes hidden rows and guards formulas", () => {
   assert.equal(parse(text).length, 7);
   assert.match(text, /Private/);
 });
+test("directory links unique employer aliases and deduplicates stage contacts", async () => {
+  const { directory } = await import("../src/relationships.ts");
+  const row = (id, kind, fields = {}, parent, links = []) => ({
+    id,
+    kind,
+    fields: { name: id, ...fields },
+    parent,
+    links,
+  });
+  const state = {
+    rows: [
+      row("c1", "company", { aliases: "Former; Ambiguous" }),
+      row("other", "company", { aliases: "Ambiguous" }),
+      row("one", "contact", { company: " former " }),
+      row("two", "contact", { company: "Ambiguous" }),
+      row("role", "application", {}, "c1", ["one"]),
+      row("step", "stage", {}, "role", ["one", "two"]),
+    ],
+    catalogue: [{ id: "public", name: "Shared", details: {} }],
+    vocab: { terminal: ["Archived"] },
+  };
+  const data = directory(state);
+  assert.equal(data.employers.get("one").id, "c1");
+  assert.equal(data.employers.has("two"), false);
+  assert.equal(data.people.get("c1").size, 2);
+  assert.equal(data.jobs.get("one").length, 1);
+  assert.equal(data.jobs.get("two")[0].id, "role");
+  assert.equal(data.catalogue.length, 3);
+  assert.ok(data.closed.has("Archived"));
+});

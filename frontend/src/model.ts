@@ -36,6 +36,7 @@ export type Edit = {
   row?: Row;
   parent?: Row;
   canonical?: Catalogue;
+  onCreated?: (id: string) => void;
 };
 export type Translate = (s: string) => string;
 export const translate = (lang: string) => (s: string) =>
