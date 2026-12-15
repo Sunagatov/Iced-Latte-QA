@@ -49,7 +49,7 @@ Intervia keeps a job search organised around **companies → applications → in
 
 Open **Upcoming interviews** to prepare for the next round. After the interview, record the questions, score and feedback. Use **Waiting for feedback** to find the applications that need a follow-up.
 
-Each installation has one configured owner. Registration is closed. The [local setup](#quick-start) gives you your own empty board.
+The owner can sign in with a password. When [Google sign-in](#google) is enabled, new users get separate private boards. The [local setup](#quick-start) gives you your own empty board.
 
 ---
 
@@ -58,7 +58,7 @@ Each installation has one configured owner. Registration is closed. The [local s
 | Component | Responsibilities | Start here |
 |---|---|---|
 | 🎨 [Frontend](frontend/) | Renders the board, filters rows, edits records and previews CSV imports. | [Board](frontend/src/Board.tsx) · [Editor](frontend/src/Editor.tsx) · [CSV](frontend/src/Exchange.tsx) |
-| ⚙️ [Backend](backend/) | Authenticates the owner, validates commands and saves changes in PostgreSQL transactions. | [Access](backend/src/main/java/app/Access.java) · [API](backend/src/main/java/app/Api.java) · [Board](backend/src/main/java/app/Board.java) |
+| ⚙️ [Backend](backend/) | Authenticates users, isolates boards, validates commands and saves changes in PostgreSQL transactions. | [Access](backend/src/main/java/app/Access.java) · [API](backend/src/main/java/app/Api.java) · [Board](backend/src/main/java/app/Board.java) |
 | 🗄️ [Database](backend/src/main/resources/db/) | Stores the workspace, company catalogue, contacts, preferences and request IDs for retries. | [Liquibase schema](backend/src/main/resources/db/schema.sql) |
 | 📦 [Build](Dockerfile) | Builds the React client, packages it into the Spring Boot JAR and runs both on one origin. | [Dockerfile](Dockerfile) · [CI workflow](.github/workflows/ci.yml) |
 
@@ -182,8 +182,9 @@ The [React client](frontend/src/transport.ts) and [Spring controllers](backend/s
 |---|---|---|
 | GET | `/api/health` | Check database connectivity without exposing board data. |
 | GET | `/api/session` | Read sign-in options, authentication state and the CSRF token. |
+| GET | `/oauth2/authorization/google` | Begin Google sign-in or registration when enabled. |
 | POST | `/login` | Submit form fields `username` (the owner email) and `password`. |
-| GET | `/api/board` | Load the owner's records, catalogue, preferences and revision. |
+| GET | `/api/board` | Load the signed-in user's records, catalogue, preferences and revision. |
 | GET | [`/api/logos/{key}`](backend/src/main/java/app/Logos.java) | Read a private WebP icon as the signed-in owner. |
 | POST | `/api/board` | Apply `commands` with a `revision` and a UUID in `request`. |
 | POST | `/logout` | Invalidate the session and clear its cookie. |
@@ -194,6 +195,16 @@ The optional logo mirror uses a read-only directory (`LOGO_DIRECTORY`, default `
 
 A missing session on a board read returns `401`. An invalid CSRF token returns `403`. A stale revision returns `409` and invalid field values return `422`. Keep the tab open while retrying an interrupted save.
 
+<a id="google"></a>
+
+### Google sign-in and sign-up
+
+1. In [Google Auth Platform](https://console.cloud.google.com/auth/clients), create a **Web application** OAuth client. Register the exact HTTPS redirect URI `https://your-host/login/oauth2/code/google`. Set the audience and add test users if the app is in testing.
+2. Store the client ID and secret in the server's secret manager. Set `ORIGIN` to the HTTPS origin without a trailing slash. Enable the `google` profile and restart the server. Leave this profile off for password-only access.
+3. Choose **Continue with Google**. The first successful login creates a workspace. Later logins use the same Google account ID, even if the email changes.
+
+Spring Security verifies the ID token and the authorization code flow uses PKCE, state and a nonce. The app requests only `openid` and `email`. A Google account needs a verified email. The configured owner retains the password workspace. Only the owner can approve catalogue names or read the private logo mirror.
+
 <details>
 <summary><strong>Owner configuration and deployment</strong></summary>
 
@@ -203,7 +214,8 @@ A missing session on a board read returns `401`. An invalid CSRF token returns `
 | `OWNER_ID`, `OWNER_EMAIL` | A stable random UUID and the owner's verified email. Preserve both across deployments. |
 | `OWNER_HASH` | A bcrypt password hash with cost 12–15 for password sign-in. |
 | `SPRING_PROFILES_ACTIVE=google` | Enables [Google sign-in](backend/src/main/resources/application-google.properties) once the provider is configured. |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_SUBJECT`, `ORIGIN` | Use the verified subject and email. Register `/login/oauth2/code/google` on the HTTPS origin. Set `ORIGIN` without a trailing slash. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ORIGIN` | Web client credentials and the public origin used in the redirect URI. Keep the secret on the server. |
+| `GOOGLE_SUBJECT` | Pin the owner's Google account ID (`sub`). When pinned, both ID and verified email must match. Without a pin, only an exact verified `@gmail.com` owner address can access the owner workspace through Google. Other domains require a pin for owner login through Google. |
 
 Build from the repository root with `docker build --build-arg REVISION="$(git rev-parse HEAD)" -t intervia:local .`. The runtime uses UID 10001. Run the image once with migration credentials, `MIGRATE=true` and `MIGRATE_ONLY=true`. Then run the service with migrations disabled and a separate role limited to application data. Limit database connections and verify the server certificate.
 
@@ -217,7 +229,7 @@ Use HTTPS and secure cookies outside loopback. Allow only the reverse proxy to r
 
 ## 🧪 Testing
 
-Run these checks from the repository root after building the frontend.
+Run these checks from the repository root after building the frontend. The database suite includes [a local OpenID Connect provider](backend/src/test/java/app/GoogleLoginTest.java) that exercises signed tokens, callback failures, first login, repeat login, logout and workspace isolation. It needs no external credentials.
 
 ```bash
 npm --prefix frontend run lint

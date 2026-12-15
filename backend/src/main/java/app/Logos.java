@@ -9,7 +9,7 @@ import org.springframework.http.*;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-// Single-owner, read-only mirror of the private company logo bucket.
+// Owner-only, read-only mirror of the private company logo bucket.
 // The application never receives a Supabase service key.
 @RestController
 @RequestMapping("/api/logos")
@@ -23,9 +23,7 @@ class Logos {
 
   @GetMapping("/{key}")
   ResponseEntity<byte[]> get(Authentication user, @PathVariable String key) {
-    if (user == null
-        || user.getAuthorities().stream().noneMatch(a -> "ROLE_OWNER".equals(a.getAuthority())))
-      return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    if (!Access.isOwner(user)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
     if (!key.matches("[0-9a-f]{64}")) return ResponseEntity.notFound().build();
     Path file = directory.resolve(key + ".webp");
     if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS))

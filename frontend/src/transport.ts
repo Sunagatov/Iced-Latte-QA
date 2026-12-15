@@ -2,6 +2,7 @@ import type { Change, State } from "./model.ts";
 type Session = {
   csrf: string;
   authenticated: boolean;
+  owner: boolean;
   google: boolean;
   password: boolean;
 };

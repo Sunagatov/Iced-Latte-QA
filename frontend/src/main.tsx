@@ -56,7 +56,11 @@ function SignIn({
   session: Awaited<ReturnType<typeof identify>>;
   open: () => void;
 }) {
-  const [error, setError] = useState(location.search ? "Sign-in denied." : ""),
+  const [error, setError] = useState(
+      new URLSearchParams(location.search).has("denied")
+        ? "Google sign-in failed. Please try again."
+        : "",
+    ),
     [busy, setBusy] = useState(false);
   const t = translate(navigator.language.split("-")[0]);
   return (
@@ -65,7 +69,40 @@ function SignIn({
         <div className="brand">
           <Brand />
         </div>
-        <h1>{t("Sign in")}</h1>
+        <h1>{t(session.google ? "Sign in or sign up" : "Sign in")}</h1>
+        {session.google && (
+          <>
+            <a className="btn google" href="/oauth2/authorization/google">
+              <svg viewBox="0 0 18 18" aria-hidden="true">
+                <path
+                  fill="#4285F4"
+                  d="M17.64 9.205c0-.638-.057-1.252-.164-1.841H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.909c1.702-1.567 2.683-3.875 2.683-6.615Z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M9 18c2.43 0 4.467-.806 5.957-2.18l-2.91-2.259c-.805.54-1.836.86-3.047.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A9 9 0 0 0 9 18Z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A9 9 0 0 0 0 9c0 1.452.348 2.827.957 4.042Z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M9 3.58c1.321 0 2.507.454 3.44 1.345l2.58-2.582C13.463.892 11.426 0 9 0A9 9 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58Z"
+                />
+              </svg>
+              {t("Continue with Google")}
+            </a>
+            <p className="signup-note">
+              {t("Your first Google sign-in creates a private workspace.")}
+            </p>
+            {session.password && (
+              <div className="auth-divider">
+                {t("Or sign in with a password")}
+              </div>
+            )}
+          </>
+        )}
         {session.password && (
           <form
             onSubmit={async (e) => {
@@ -108,17 +145,12 @@ function SignIn({
             </button>
           </form>
         )}
-        {session.google && (
-          <a className="btn" href="/oauth2/authorization/google">
-            {t("Continue with Google")}
-          </a>
-        )}
         {error && <p role="alert">{t(error)}</p>}
       </article>
     </main>
   );
 }
-function Workspace({ initial }: { initial: State }) {
+function Workspace({ initial, owner }: { initial: State; owner: boolean }) {
   const [state, setState] = useState(initial),
     [prefs, setPrefs] = useState(initial.prefs),
     [page, setPage] = useState<Page>("board");
@@ -303,7 +335,8 @@ function Workspace({ initial }: { initial: State }) {
                           icon="edit"
                           click={() => setEdit({ kind: "company", row: r })}
                         />
-                        {r.review === "pending" &&
+                        {owner &&
+                          r.review === "pending" &&
                           (["approve", "reject"] as const).map((action) => (
                             <Button
                               key={action}
@@ -596,7 +629,7 @@ async function start() {
   try {
     const session = await identify();
     if (session.authenticated)
-      root.render(<Workspace initial={await read()} />);
+      root.render(<Workspace initial={await read()} owner={session.owner} />);
     else root.render(<SignIn session={session} open={start} />);
   } catch {
     root.render(

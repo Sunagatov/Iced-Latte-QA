@@ -5,6 +5,7 @@ import jakarta.servlet.http.*;
 import java.io.IOException;
 import java.time.Clock;
 import java.util.*;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.*;
@@ -12,12 +13,10 @@ import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.*;
-import org.springframework.security.core.authority.*;
 import org.springframework.security.core.userdetails.*;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
-import org.springframework.security.oauth2.core.*;
-import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.web.*;
 import org.springframework.security.web.*;
 import org.springframework.security.web.authentication.*;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -31,7 +30,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 class Access {
   private final String email;
   private final String hash;
-  private final String subject;
+  private final GoogleAccounts accounts;
   private final boolean google;
 
   Access(
@@ -41,11 +40,11 @@ class Access {
       Environment environment) {
     this.email = email.trim().toLowerCase(Locale.ROOT);
     this.hash = hash;
-    this.subject = subject;
+    accounts = new GoogleAccounts(this.email, subject.trim());
     google = environment.matchesProfiles("google");
     if (!this.email.matches("[^@ ]+@[^@ ]+")
         || (hash.isBlank() && !google)
-        || (google && subject.isBlank())
+        || (google && hash.isBlank() && subject.isBlank() && !this.email.endsWith("@gmail.com"))
         || (!hash.isBlank() && !hash.matches("\\$2[aby]\\$1[2-5]\\$[./a-zA-Z0-9]{53}")))
       throw new IllegalStateException("Configure a verified owner and a supported sign-in method");
   }
@@ -64,13 +63,21 @@ class Access {
     };
   }
 
+  static boolean isOwner(Authentication auth) {
+    return auth != null
+        && auth.isAuthenticated()
+        && auth.getAuthorities().stream().anyMatch(a -> "ROLE_OWNER".equals(a.getAuthority()));
+  }
+
   @GetMapping("/api/session")
   Map<String, Object> session(CsrfToken csrf, Authentication auth) {
     return Map.of(
         "csrf",
         csrf.getToken(),
         "authenticated",
-        auth != null,
+        auth != null && auth.isAuthenticated(),
+        "owner",
+        isOwner(auth),
         "google",
         google,
         "password",
@@ -78,7 +85,9 @@ class Access {
   }
 
   @Bean
-  SecurityFilterChain security(HttpSecurity http) throws Exception {
+  SecurityFilterChain security(
+      HttpSecurity http, ObjectProvider<ClientRegistrationRepository> registrations)
+      throws Exception {
     RequestMatcher api = request -> request.getRequestURI().startsWith("/api/");
     http.authorizeHttpRequests(
             r ->
@@ -91,7 +100,9 @@ class Access {
                         "/login",
                         "/error")
                     .permitAll()
-                    .requestMatchers("/api/**")
+                    .requestMatchers("/api/board")
+                    .hasAnyRole("OWNER", "MEMBER")
+                    .requestMatchers("/api/logos/**")
                     .hasRole("OWNER")
                     .anyRequest()
                     .denyAll())
@@ -122,32 +133,29 @@ class Access {
         .addFilterBefore(
             new LoginLimit(Clock.systemUTC()), UsernamePasswordAuthenticationFilter.class);
     if (google) {
-      var loader = new OidcUserService();
+      var requests =
+          new DefaultOAuth2AuthorizationRequestResolver(
+              registrations.getObject(),
+              DefaultOAuth2AuthorizationRequestResolver.DEFAULT_AUTHORIZATION_REQUEST_BASE_URI);
+      requests.setAuthorizationRequestCustomizer(OAuth2AuthorizationRequestCustomizers.withPkce());
       http.oauth2Login(
           login ->
               login
                   .loginPage("/")
+                  .authorizationEndpoint(e -> e.authorizationRequestResolver(requests))
+                  .authorizedClientRepository(new HttpSessionOAuth2AuthorizedClientRepository())
                   .defaultSuccessUrl("/", true)
-                  .failureUrl("/?denied")
+                  .failureHandler((req, res, e) -> res.sendRedirect("/?denied"))
                   .userInfoEndpoint(
                       info ->
                           info.oidcUserService(
-                              request -> {
-                                var user = loader.loadUser(request);
-                                if (!Boolean.TRUE.equals(user.getEmailVerified())
-                                    || !email.equalsIgnoreCase(user.getEmail())
-                                    || !subject.equals(user.getSubject()))
-                                  throw new OAuth2AuthenticationException("access_denied");
-                                return new DefaultOidcUser(
-                                    List.of(new SimpleGrantedAuthority("ROLE_OWNER")),
-                                    user.getIdToken());
-                              })));
+                              request -> accounts.principal(request.getIdToken()))));
     }
     return http.build();
   }
 }
 
-// A single-owner service. Bound total password work as well as attempts per source.
+// Bound total password work as well as attempts per source.
 class LoginLimit extends OncePerRequestFilter {
   private final Clock clock;
   private final Map<String, Integer> attempts = new HashMap<>();

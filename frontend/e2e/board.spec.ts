@@ -291,3 +291,34 @@ test("private company profiles preserve aliases, use local logos and fall back s
   );
   await expect(p.locator("#f-aliases")).toHaveValue(alias);
 });
+
+test("Google sign-in and registration appear only when configured", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const google = page.getByRole("link", { name: "Continue with Google" });
+  await expect(page.locator("[name=password]")).toBeVisible();
+  await expect(google).toHaveCount(0);
+  await page.route("**/api/session", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), google: true },
+    });
+  });
+  await page.setViewportSize({ width: 320, height: 660 });
+  await page.goto("/?denied");
+  await expect(
+    page.getByRole("heading", { name: "Sign in or sign up" }),
+  ).toBeVisible();
+  await expect(google).toHaveAttribute("href", "/oauth2/authorization/google");
+  await expect(google).toBeVisible();
+  await expect(page.getByText(/creates a private workspace/)).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText(
+    "Google sign-in failed. Please try again.",
+  );
+  await expect(page.locator("[name=password]")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  );
+});

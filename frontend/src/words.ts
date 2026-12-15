@@ -213,6 +213,12 @@ export const ru: Record<string, string> = {
   Password: "Пароль",
   Email: "Эл. почта",
   "Continue with Google": "Войти через Google",
+  "Sign in or sign up": "Вход или регистрация",
+  "Your first Google sign-in creates a private workspace.":
+    "При первом входе через Google мы создадим для вас личное пространство.",
+  "Or sign in with a password": "Или войдите с паролем",
+  "Google sign-in failed. Please try again.":
+    "Не удалось войти через Google. Попробуйте ещё раз.",
   "Sign-in denied.": "Не удалось войти.",
   "Try again in a minute.": "Повторите попытку через минуту.",
   "Close menu": "Закрыть меню",
