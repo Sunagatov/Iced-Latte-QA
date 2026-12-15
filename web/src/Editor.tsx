@@ -85,7 +85,6 @@ export function Editor({
     const unload = (e: BeforeUnloadEvent) => {
       if (dirty.current) {
         e.preventDefault();
-        e.returnValue = true;
       }
     };
     window.addEventListener("beforeunload", unload);
@@ -310,6 +309,7 @@ export function Editor({
           id="richNotes"
           ref={rich}
           role="textbox"
+          tabIndex={0}
           aria-multiline="true"
           aria-label={t("Notes")}
           contentEditable={!busy}

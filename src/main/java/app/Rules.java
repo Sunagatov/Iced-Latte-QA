@@ -133,7 +133,8 @@ final class Rules {
                 "Referral",
                 "Recruitment agency",
                 "Other"));
-        String min = f.getOrDefault("salaryMin", ""), max = f.getOrDefault("salaryMax", "");
+        String min = f.getOrDefault("salaryMin", "");
+        String max = f.getOrDefault("salaryMax", "");
         for (String s : List.of(min, max))
           check(s.isEmpty() || s.matches("[0-9]{1,12}(\\.[0-9]{1,2})?"), "Invalid salary");
         check(
@@ -160,7 +161,8 @@ final class Rules {
         check(
             f.getOrDefault("duration", "").matches("([1-9][0-9]{0,5})?"),
             "Enter a positive whole duration");
-        String time = f.getOrDefault("time", ""), day = f.getOrDefault("date", "");
+        String time = f.getOrDefault("time", "");
+        String day = f.getOrDefault("date", "");
         check(
             !day.isEmpty()
                 || time.isEmpty() && !Set.of("Scheduled", "Rescheduled").contains(status),
@@ -173,6 +175,7 @@ final class Rules {
               "This London time does not exist");
         }
       }
+      default -> throw new IllegalArgumentException("Unsupported record type");
     }
   }
 }

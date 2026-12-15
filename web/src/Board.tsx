@@ -10,6 +10,7 @@ import { Icon, Button, Badge, Logo, useT } from "./ui";
 import {
   tabs,
   view,
+  london,
   sources,
   unique,
   priorities,
@@ -74,6 +75,7 @@ function Popup({ menu, close }: { menu: Menu; close: () => void }) {
     <div
       id="menu"
       role="menu"
+      tabIndex={-1}
       className="menu show"
       ref={ref}
       onKeyDown={(e) => {
@@ -91,6 +93,7 @@ function Popup({ menu, close }: { menu: Menu; close: () => void }) {
     >
       {menu.actions.map(([label, icon, run]) => (
         <button
+          type="button"
           key={label}
           role="menuitem"
           onClick={() => {
@@ -141,12 +144,12 @@ export function Board({
   const t = useT(),
     [menu, setMenu] = useState<Menu>(),
     drag = useRef<Row | null>(null);
-  const [, tick] = useState(0);
+  const [now, setNow] = useState(() => london());
   useEffect(() => {
-    const id = setInterval(() => tick((n) => n + 1), 60000);
+    const id = setInterval(() => setNow(london()), 60000);
     return () => clearInterval(id);
   }, []);
-  const { get, byId, visible, active, counts } = view(state, p);
+  const { get, byId, visible, active, counts } = view(state, p, now);
   const open = new Set((p.expanded || "").split(",").filter(Boolean));
   const toggle = (id: string) => {
     if (open.has(id)) open.delete(id);
@@ -208,7 +211,7 @@ export function Board({
   const vals = (kind: string, key: string) =>
     unique(
       state.rows.filter((r) => r.kind === kind).map((r) => r.fields[key]),
-    ).sort();
+    ).sort((a, b) => a.localeCompare(b));
   function order(row: Row, to: number) {
     const ids = get(row.parent || row.kind).map((r) => r.id);
     if (to < 0 || to >= ids.length) return;
@@ -304,6 +307,7 @@ export function Board({
     const date = f.date ? dateFormat.format(new Date(f.date)) : "—";
     const toggleBtn = (
       <button
+        type="button"
         className={"toggle " + (expanded ? "open" : "")}
         onClick={() => toggle(id)}
         aria-expanded={expanded}
@@ -323,6 +327,7 @@ export function Board({
         : [f.location, f.jobId].filter(Boolean).join(" · ");
     const title = (
       <button
+        type="button"
         className="titlewrap record-name"
         onClick={() => editRow(r)}
         title={t("Open details")}
@@ -461,6 +466,7 @@ export function Board({
             </span>
           )}
           <button
+            type="button"
             onClick={(e) => context(e, r)}
             aria-label={t("More")}
             title={t("More")}
@@ -492,6 +498,7 @@ export function Board({
       <div className="tabs">
         {tabs.map((l, i) => (
           <button
+            type="button"
             key={l}
             className={"tab " + ((p.quick || "All") === l ? "active" : "")}
             onClick={() => filter("quick", l)}
@@ -518,6 +525,7 @@ export function Board({
         />
         <div className="right">
           <button
+            type="button"
             className="btn compact add-company"
             aria-label={t("New company")}
             title={t("New company")}
@@ -526,6 +534,7 @@ export function Board({
             <Icon name="plus" />
           </button>
           <button
+            type="button"
             className="btn compact"
             aria-label={t("View options")}
             title={t("View options")}
@@ -558,7 +567,9 @@ export function Board({
         {select(
           "Year",
           "year",
-          unique(state.rows.map((r) => r.fields.date?.slice(0, 4))).sort(),
+          unique(state.rows.map((r) => r.fields.date?.slice(0, 4))).sort(
+            (a, b) => a.localeCompare(b),
+          ),
         )}
         {select("Stage type", "stage", [...types, ...vals("stage", "name")])}
         {select("Location", "location", vals("application", "location"))}
@@ -618,7 +629,12 @@ export function Board({
             </div>
             <div />
           </div>
-          <div id="rows" role="tree" aria-label={t("Interview board")}>
+          <div
+            id="rows"
+            role="tree"
+            tabIndex={-1}
+            aria-label={t("Interview board")}
+          >
             {rows.length ? (
               rows.map(renderRow)
             ) : (

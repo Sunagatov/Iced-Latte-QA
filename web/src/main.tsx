@@ -103,7 +103,7 @@ function SignIn({
                 name="password"
               />
             </label>
-            <button className="btn primary" disabled={busy}>
+            <button type="submit" className="btn primary" disabled={busy}>
               {t("Sign in")}
             </button>
           </form>
@@ -145,7 +145,6 @@ function Workspace({ initial }: { initial: State }) {
     const unload = (e: BeforeUnloadEvent) => {
       if (writer.queue.length) {
         e.preventDefault();
-        e.returnValue = true;
       }
     };
     media.addEventListener("change", reset);
@@ -197,6 +196,7 @@ function Workspace({ initial }: { initial: State }) {
           <div className="brand">
             <Brand />
             <button
+              type="button"
               className="sidebar-close iconbtn"
               aria-label={t("Close menu")}
               onClick={sidebar}
@@ -207,6 +207,7 @@ function Workspace({ initial }: { initial: State }) {
           <nav className="nav" id="nav">
             {(Object.keys(pages) as Page[]).map((k) => (
               <button
+                type="button"
                 key={k}
                 className={k === page ? "active" : ""}
                 aria-current={k === page ? "page" : undefined}
@@ -219,6 +220,7 @@ function Workspace({ initial }: { initial: State }) {
           </nav>
           <div className="spacer" />
           <button
+            type="button"
             id="theme"
             className="theme-toggle"
             onClick={() => change({ theme: theme ? "light" : "dark" })}
@@ -236,6 +238,7 @@ function Workspace({ initial }: { initial: State }) {
         <main className="main">
           <header className="top">
             <button
+              type="button"
               id="burger"
               className="iconbtn burger"
               aria-label={t("Toggle sidebar")}
@@ -262,6 +265,7 @@ function Workspace({ initial }: { initial: State }) {
               <>
                 <div className="page-top-actions">
                   <button
+                    type="button"
                     className="btn compact add-company"
                     aria-label={t("New company")}
                     onClick={() => setEdit({ kind: "company" })}
@@ -420,6 +424,7 @@ function Workspace({ initial }: { initial: State }) {
           </p>
           <div className="actions-pair">
             <button
+              type="button"
               className="btn"
               autoFocus
               onClick={() => setDeleting(undefined)}
@@ -583,7 +588,7 @@ async function start() {
   } catch {
     root.render(
       <main className="auth">
-        <button className="btn" onClick={start}>
+        <button type="button" className="btn" onClick={start}>
           {translate(navigator.language.split("-")[0])(
             "Connection failed. Retry",
           )}

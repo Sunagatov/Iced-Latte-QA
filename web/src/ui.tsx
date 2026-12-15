@@ -145,7 +145,12 @@ export function Drawer({
             <div className="eyebrow">{t(label)}</div>
             <h2 id="drawerTitle">{title}</h2>
           </div>
-          <button className="iconbtn" onClick={close} aria-label={t("Close")}>
+          <button
+            type="button"
+            className="iconbtn"
+            onClick={close}
+            aria-label={t("Close")}
+          >
             <Icon name="x" />
           </button>
         </div>

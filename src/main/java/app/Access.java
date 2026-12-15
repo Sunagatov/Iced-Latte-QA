@@ -29,7 +29,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @ConditionalOnWebApplication
 @RestController
 class Access {
-  private final String email, hash, subject;
+  private final String email;
+  private final String hash;
+  private final String subject;
   private final boolean google;
 
   Access(
