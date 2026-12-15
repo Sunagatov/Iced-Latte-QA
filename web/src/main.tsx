@@ -227,7 +227,9 @@ function Workspace({ initial }: { initial: State }) {
             {t(theme ? "Light mode" : "Dark mode")}
           </button>
         </aside>
-        <div
+        <button
+          type="button"
+          aria-label={t("Close menu")}
           className={"nav-backdrop " + (mobile ? "show" : "")}
           onClick={() => setMobile(false)}
         />
@@ -593,4 +595,4 @@ async function start() {
 window.addEventListener("pageshow", (event) => {
   if (event.persisted) location.reload();
 });
-void start();
+await start();

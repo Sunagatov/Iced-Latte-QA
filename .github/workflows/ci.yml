@@ -39,11 +39,11 @@ jobs:
       - name: Build and check client
         working-directory: web
         run: |
-          npm ci
+          npm ci --ignore-scripts
           npm run lint
           npm test
           npm run build
-          npx playwright install --with-deps chromium
+          ./node_modules/.bin/playwright install --with-deps chromium
       - name: Exercise schema and server
         run: |
           PGPASSWORD="$TEST_DB_PASSWORD" psql -h 127.0.0.1 -U board -d intervia_test -v ON_ERROR_STOP=1 -c 'CREATE SCHEMA intervia'

@@ -33,12 +33,13 @@ export async function identify(): Promise<Session> {
   return session;
 }
 export async function login(form: HTMLFormElement) {
-  const data = new FormData(form);
+  const value = (field: string) =>
+    (form.elements.namedItem(field) as HTMLInputElement).value;
   await request(
     "/login",
     new URLSearchParams({
-      username: String(data.get("email")),
-      password: String(data.get("password")),
+      username: value("email"),
+      password: value("password"),
     }),
   );
   return identify();

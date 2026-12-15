@@ -294,7 +294,14 @@ export function Editor({
                   schedule();
                 }}
               >
-                {[<b>B</b>, <i>I</i>, "☷ " + t("List"), "H3"][i]}
+                {
+                  [
+                    <b key="bold">B</b>,
+                    <i key="italic">I</i>,
+                    "☷ " + t("List"),
+                    "H3",
+                  ][i]
+                }
               </button>
             ),
           )}

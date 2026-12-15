@@ -20,7 +20,7 @@ async function add(p: Page, name: string) {
   await expect(p.locator("#drawer")).toHaveCount(0);
 }
 async function action(p: Page, name: string) {
-  await p.locator("#menu").getByRole("button", { name, exact: true }).click();
+  await p.locator("#menu").getByRole("menuitem", { name, exact: true }).click();
 }
 test("authentication, CSRF and logout", async ({ page: p }) => {
   expect((await p.request.get("/api/board")).status()).toBe(401);

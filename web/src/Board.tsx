@@ -73,6 +73,7 @@ function Popup({ menu, close }: { menu: Menu; close: () => void }) {
   return (
     <div
       id="menu"
+      role="menu"
       className="menu show"
       ref={ref}
       onKeyDown={(e) => {
@@ -91,6 +92,7 @@ function Popup({ menu, close }: { menu: Menu; close: () => void }) {
       {menu.actions.map(([label, icon, run]) => (
         <button
           key={label}
+          role="menuitem"
           onClick={() => {
             close();
             run();
@@ -269,7 +271,7 @@ export function Board({
     actions.push(
       [
         f.hidden === "true" ? "Show" : "Hide",
-        f.hidden === "true" ? "eyeoff" : "eye",
+        f.hidden === "true" ? "eye" : "eyeoff",
         () => flip("hidden"),
       ],
       ["Move up", "up", () => order(r, at - 1)],
@@ -373,6 +375,8 @@ export function Board({
       <div
         key={id}
         className={"row " + kind + (f.hidden === "true" ? " hiddenrow" : "")}
+        role="treeitem"
+        aria-level={isCompany ? 1 : stage ? 3 : 2}
         tabIndex={0}
         data-record-id={id}
         aria-expanded={stage ? undefined : expanded}
@@ -614,7 +618,7 @@ export function Board({
             </div>
             <div />
           </div>
-          <div id="rows">
+          <div id="rows" role="tree" aria-label={t("Interview board")}>
             {rows.length ? (
               rows.map(renderRow)
             ) : (

@@ -99,7 +99,22 @@ export function Drawer({
   }, []);
   useLayoutEffect(() => {
     function handle(e: KeyboardEvent) {
-      if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
+      if (document.querySelector("dialog[open]")) return;
+      if (e.key === "Tab" && ref.current) {
+        const nodes = ref.current.querySelectorAll<HTMLElement>(
+          "button:enabled,input:enabled,textarea,select,[contenteditable=true]",
+        );
+        const first = nodes[0],
+          last = nodes[nodes.length - 1];
+        if (
+          (e.shiftKey && document.activeElement === first) ||
+          (!e.shiftKey && document.activeElement === last)
+        ) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        }
+      }
+      if (e.key === "Escape") {
         e.preventDefault();
         close();
       }
@@ -109,7 +124,14 @@ export function Drawer({
   }, [close]);
   return (
     <>
-      <div id="overlay" className="overlay show" onClick={close} />
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label={t("Close")}
+        id="overlay"
+        className="overlay show"
+        onClick={close}
+      />
       <aside
         role="dialog"
         aria-modal="true"
@@ -117,22 +139,6 @@ export function Drawer({
         ref={ref}
         className="drawer show"
         id="drawer"
-        onKeyDown={(e) => {
-          if (e.key === "Tab") {
-            const nodes = e.currentTarget.querySelectorAll<HTMLElement>(
-              "button:enabled,input:enabled,textarea,select,[contenteditable=true]",
-            );
-            const first = nodes[0],
-              last = nodes[nodes.length - 1];
-            if (
-              (e.shiftKey && document.activeElement === first) ||
-              (!e.shiftKey && document.activeElement === last)
-            ) {
-              e.preventDefault();
-              (e.shiftKey ? last : first).focus();
-            }
-          }
-        }}
       >
         <div className="drawer-top">
           <div>
@@ -146,9 +152,7 @@ export function Drawer({
         <div className="drawer-body" id="drawerBody">
           {children}
         </div>
-        <div className="editor-error" role="status">
-          {error && t(error)}
-        </div>
+        <output className="editor-error">{error && t(error)}</output>
         <div className="drawer-footer">{footer}</div>
       </aside>
     </>

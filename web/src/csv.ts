@@ -28,15 +28,14 @@ export function parse(text: string) {
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (quoted) {
-      if (c === '"') {
-        if (text[i + 1] === '"') {
-          cell += '"';
-          i++;
-        } else {
-          quoted = false;
-          closed = true;
-        }
-      } else cell += c;
+      if (c !== '"') cell += c;
+      else if (text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else {
+        quoted = false;
+        closed = true;
+      }
       continue;
     }
     if (c === ",") push();
@@ -44,15 +43,16 @@ export function parse(text: string) {
       end();
       if (c === "\r" && text[i + 1] === "\n") i++;
     } else if (closed || (c === '"' && cell))
-      throw Error("Malformed CSV quotes");
+      throw new Error("Malformed CSV quotes");
     else if (c === '"') quoted = true;
     else cell += c;
   }
-  if (quoted) throw Error("Malformed CSV quotes");
+  if (quoted) throw new Error("Malformed CSV quotes");
   end();
   return rows;
 }
 export type Candidate = {
+  line: number;
   company: string;
   fields: Fields;
   duplicate: boolean;
@@ -60,6 +60,32 @@ export type Candidate = {
   action: "skip" | "create" | "merge";
   error?: string;
 };
+function validateRow(
+  company: string,
+  f: Fields,
+  state: State,
+  widthOK: boolean,
+) {
+  const date = new Date(f.date + "T00:00:00Z");
+
+  if (!widthOK) return "Column count";
+  if (!company || !f.name || company.length > 250 || f.name.length > 250)
+    return "Check company and position";
+  if (
+    f.status &&
+    ![...appStatuses, ...(state.vocab.statuses || [])].includes(f.status)
+  )
+    return "Invalid status";
+  if (f.priority && !priorities.includes(f.priority)) return "Invalid priority";
+  if (
+    f.date &&
+    (!Number.isFinite(+date) ||
+      date.toISOString().slice(0, 10) !== f.date ||
+      f.date.startsWith("0000"))
+  )
+    return "Invalid date";
+  return "";
+}
 export function preview(text: string, state: State) {
   const [headers, ...lines] = parse(text);
   const keys = headers?.map(norm) || [];
@@ -69,7 +95,7 @@ export function preview(text: string, state: State) {
     keys.some((k) => !k) ||
     new Set(keys).size !== keys.length
   )
-    throw Error("Check CSV headers");
+    throw new Error("Check CSV headers");
   const { get } = tree(state.rows),
     rows: Candidate[] = [],
     seen = new Map<string, Fields[]>();
@@ -90,25 +116,7 @@ export function preview(text: string, state: State) {
         jobId: val("job id"),
         notes: cells[keys.indexOf("notes")] || "",
       };
-    const date = new Date(f.date + "T00:00:00Z");
-    let error = "";
-    if (cells.length !== keys.length) error = "Column count";
-    else if (!company || !f.name || company.length > 250 || f.name.length > 250)
-      error = "Check company and position";
-    else if (
-      f.status &&
-      ![...appStatuses, ...(state.vocab.statuses || [])].includes(f.status)
-    )
-      error = "Invalid status";
-    else if (f.priority && !priorities.includes(f.priority))
-      error = "Invalid priority";
-    else if (
-      f.date &&
-      (!Number.isFinite(+date) ||
-        date.toISOString().slice(0, 10) !== f.date ||
-        f.date.startsWith("0000"))
-    )
-      error = "Invalid date";
+    const error = validateRow(company, f, state, cells.length === keys.length);
     const target = get("company").find((c) => norm(c.fields.name) === key);
     const equal = (a: Fields) =>
       a.jobId && f.jobId
@@ -119,6 +127,7 @@ export function preview(text: string, state: State) {
       repeated = prior.some(equal);
     const duplicate = matches.length > 0 || repeated;
     rows.push({
+      line: rows.length + excluded + 2,
       company,
       fields: f,
       duplicate,

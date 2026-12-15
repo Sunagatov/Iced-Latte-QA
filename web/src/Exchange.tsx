@@ -141,7 +141,7 @@ export function Exchange({
       }
     >
       {result ? (
-        <p role="status">{result}</p>
+        <output>{result}</output>
       ) : (
         <>
           <div className="notice">
@@ -160,19 +160,19 @@ export function Exchange({
           />
           {rows && (
             <>
-              <p role="status">
+              <output>
                 {t("Valid")} {rows.filter((r) => !r.error).length} ·{" "}
                 {t("Duplicates")} {rows.filter((r) => r.duplicate).length} ·{" "}
                 {t("Invalid")} {rows.filter((r) => r.error).length} ·{" "}
                 {t("Excluded")} {excluded}
-              </p>
+              </output>
               <p>
                 {t(
                   "Merge replaces only the non-empty fields shown for one existing application.",
                 )}
               </p>
               {rows.map((r, i) => (
-                <div className="preview" key={i}>
+                <div className="preview" key={r.line}>
                   <strong>
                     {r.company} · {r.fields.name}
                   </strong>{" "}

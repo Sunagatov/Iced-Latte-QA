@@ -937,7 +937,9 @@ h1 {
   border-radius: 8px;
   opacity: 0;
   pointer-events: none;
-  transition: 0.2s;
+  transition:
+    transform 0.2s,
+    opacity 0.2s;
   font-size: 13px;
   box-shadow: var(--shadow);
 }
@@ -1072,7 +1074,9 @@ h1 {
   .side {
     width: 235px;
     transform: translateX(-100%);
-    transition: 0.2s;
+    transition:
+      transform 0.2s,
+      opacity 0.2s;
     z-index: 10;
   }
   .side.open {
@@ -1863,4 +1867,11 @@ dialog h3 {
   dialog {
     display: none !important;
   }
+}
+
+button.overlay,
+button.nav-backdrop {
+  border: 0;
+  padding: 0;
+  cursor: default;
 }
