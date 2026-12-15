@@ -1,0 +1,136 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { parse, preview, report, changes, csvCell } from "../src/csv.ts";
+import { view, upcoming, london } from "../src/model.ts";
+const rows = [
+  { id: "c", kind: "company", fields: { name: "ABC", status: "Watching" } },
+  {
+    id: "a",
+    parent: "c",
+    kind: "application",
+    fields: {
+      name: "QA",
+      jobId: "12",
+      priority: "High",
+      salaryMax: "50000",
+      currency: "GBP",
+      status: "Applied",
+      date: "2025-12-31",
+    },
+  },
+  {
+    id: "s",
+    parent: "a",
+    kind: "stage",
+    fields: {
+      name: "Interview",
+      date: "2026-07-01",
+      time: "12:30",
+      questions: "Дизайн",
+      status: "Scheduled",
+    },
+  },
+  {
+    id: "h",
+    parent: "a",
+    kind: "stage",
+    fields: {
+      name: "Private",
+      hidden: "true",
+      status: "Scheduled",
+      date: "2027-01-01",
+    },
+  },
+  {
+    id: "b",
+    parent: "c",
+    kind: "application",
+    fields: { name: "Second", status: "Closed by employer" },
+  },
+  {
+    id: "t",
+    parent: "b",
+    kind: "stage",
+    fields: { name: "Later", date: "2027-01-01", status: "Scheduled" },
+  },
+].map((r) => ({ ...r, links: [] }));
+const state = { rows, vocab: {}, catalogue: [] };
+test("combined filters preserve ancestors and respect currency", () => {
+  const p = {
+    query: "дизайн",
+    priority: "High",
+    year: "2026",
+    stage: "Interview",
+    salary: "45000",
+  };
+  assert.deepEqual(
+    view(state, p).visible.map((r) => r.id),
+    ["c", "a", "s"],
+  );
+  assert.equal(view(state, { ...p, currency: "USD" }).visible.length, 0);
+  assert.equal(view(state, { query: "Private" }).visible.length, 0);
+  assert.equal(
+    view(state, { query: "Private", hidden: "1" }).visible.length,
+    3,
+  );
+});
+test("London summer, winter and date only", () => {
+  assert.equal(london(new Date("2026-07-01T11:30:00Z")), "2026-07-01 12:30");
+  assert.equal(london(new Date("2026-12-01T11:30:00Z")), "2026-12-01 11:30");
+  assert.equal(
+    upcoming({ date: "2026-07-01", status: "Scheduled" }, "2026-07-01 23:59"),
+    true,
+  );
+});
+test("upcoming excludes past, terminal and hidden rounds", () => {
+  const p = { quick: "Upcoming interviews" };
+  assert.deepEqual(
+    view(state, p, "2026-07-01 12:29").counts,
+    [2, 1, 1, 0, 0, 1],
+  );
+  assert.equal(view(state, p, "2026-07-01 12:31").visible.length, 0);
+  assert.equal(
+    view(state, { ...p, hidden: "1" }, "2026-07-01 12:31").visible.length,
+    3,
+  );
+});
+test("strict CSV quoting and headers", () => {
+  assert.deepEqual(parse('\uFEFF"A","Б,В"\r\n"line\n2","a""b"'), [
+    ["A", "Б,В"],
+    ["line\n2", 'a"b'],
+  ]);
+  for (const text of [
+    '"oops',
+    'a"b',
+    '"hello"x',
+    "Company,company,position",
+    "Company,",
+    "Position,Company,",
+  ])
+    assert.throws(() => preview(text, state));
+});
+test("review duplicate, repeated and malformed applications", () => {
+  const p = preview(
+    "company,Position,Job ID,Date,Type\nABC,QA,12,,Application\nABC,QA,12,,Application\nZ,Q,,2026-02-29,Application\nZ,Q,,,Stage",
+    state,
+  );
+  assert.equal(p.excluded, 1);
+  assert.equal(p.rows[0].match.id, "a");
+  assert.equal(p.rows[1].match, undefined);
+  assert.equal(p.rows[2].error, "Invalid date");
+  assert.equal(changes(p.rows, state).length, 0);
+  p.rows[0].action = "merge";
+  p.rows[1].action = "create";
+  assert.deepEqual(
+    changes(p.rows, state).map((c) => c.action),
+    ["merge", "create"],
+  );
+});
+test("report includes hidden rows and guards formulas", () => {
+  for (const v of ["=cmd", "+cmd", " -cmd", "@x", "\t=4", "\rfoo", "\nfoo"])
+    assert.equal(csvCell(v)[1], "'");
+  const text = report(rows);
+  assert.equal(text[0], "\uFEFF");
+  assert.equal(parse(text).length, 7);
+  assert.match(text, /Private/);
+});

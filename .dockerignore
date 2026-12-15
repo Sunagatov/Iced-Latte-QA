@@ -1,0 +1,9 @@
+**
+!pom.xml
+!src/main/**
+!web/package.json
+!web/package-lock.json
+!web/index.html
+!web/tsconfig.json
+!web/src/**
+!web/public/**

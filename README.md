@@ -1,101 +1,38 @@
-# Iced Latte QA
+# Intervia
 
-Python API and database checks for the Iced Latte coffee marketplace, with Allure reports and a separate Selenium UI suite.
+Intervia tracks applications and interview rounds on a single expandable board. One explicitly configured owner can sign in. There is no registration or default user. Records, contact links, private notes, preferences and custom vocabulary live in PostgreSQL.
 
-<p>
-  <a href="https://buymeacoffee.com/lucky_1uck">
-    <img src="https://img.shields.io/badge/Support_the_project-FFDD00?style=for-the-badge&amp;logo=buymeacoffee&amp;logoColor=black" alt="Support the project" width="260" height="40">
-  </a>
-</p>
+## Local development
 
-## Coverage areas
+Use Java 21, Maven 3.9, Node 24 and PostgreSQL 17. Point the service at an empty development database. In that database, create the schema with `CREATE SCHEMA intervia;` as its development owner. Keep local environment values outside the checkout.
 
-[API tests](tests) cover authentication, registration, products, users, carts,
-favourites and reviews. The [UI directory](UI) contains browser tests.
+1. Run `cd web && npm ci && npm run lint && npm test && npm run build`.
+2. From the root, run `mvn verify`. The jar serves the browser and API together.
+3. Set the variables below in a private shell. Generate the password hash interactively with `htpasswd -nBC 12 owner` and store only the bcrypt portion after the colon as `OWNER_HASH`. Passwords must fit in 72 UTF-8 bytes. Use a random unique password stored in a password manager.
+4. For the local database only, set `MIGRATE=true`, `SERVER_ADDRESS=127.0.0.1`, `SERVER_PORT=18084` and `SECURE_COOKIE=false`. Run `java -jar target/intervia-1.0.0.jar`. Open http://127.0.0.1:18084/ and sign in.
 
-**Stack:** Python · pytest · Requests · PostgreSQL/psycopg2 · Allure · Selenium
-
-## Install
-
-Use Python 3.12 in a virtual environment. These pins are for the API suite. The [Selenium suite](UI/README.md) has separate dependencies.
-
-```bash
-python -m venv .venv
-# macOS/Linux:
-source .venv/bin/activate
-# Windows PowerShell instead: .venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-```
-
-## Configure a test environment
-
-The suite makes real API calls and creates, changes and deletes test data.
-Point it at a dedicated backend and matching test database.
-
-| Configuration location | What to configure |
+| Variable | Value |
 | --- | --- |
-| `configs.py` | `HOST`, test-user/mailbox settings, `DEFAULT_PASSWORD` and `JWT_SECRET` |
-| `data/data_for_auth.py` (create locally, ignored by Git) | PostgreSQL fields (`HOST_DB`, `PORT_DB`, `DB_NAME`, `DB_USER`, `DB_PASS`) and SSH-tunnel settings used by fixtures |
-| [tests/conftest.py](tests/conftest.py) | Fixture imports showing which settings a test group requires |
+| DB_URL | `jdbc:postgresql://127.0.0.1:5432/board?currentSchema=intervia` for a local database |
+| DB_USER, DB_PASSWORD | Credentials for this instance |
+| OWNER_ID | Stable random UUID generated once for this owner |
+| OWNER_EMAIL | Verified address, for example `board@example.test` locally |
+| OWNER_HASH | bcrypt hash with cost 12 through 15 |
+| SPRING_PROFILES_ACTIVE | Optionally `google` after provider setup |
+| GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_SUBJECT, ORIGIN | Required for Google. Use the verified subject, exact email and HTTPS origin without a trailing slash. Register `/login/oauth2/code/google` on this origin. |
 
-Email-registration and recovery tests also need usable test mailboxes and IMAP
-access. Configure local values without publishing credentials.
+Use TLS and secure cookies outside loopback. The proxy must replace forwarded headers, enforce the canonical host and bypass caching. Permit only the proxy to reach the service. Disable request body and cookie logging. The session expires after eight hours of inactivity. To rotate a password or revoke sessions, update the protected hash and restart the service. Preserve the owner UUID across deployments. Changing it selects a different private workspace.
 
-## Optional local backend
+## Data and persistence
 
-The repository provides a Bash script and Compose file for a backend image,
-PostgreSQL and Redis. It needs Docker with the Compose v2 plugin,
-`curl`, Git and Python 3. Windows users can run it through WSL or a suitable Bash environment.
+The plus button adds an approved company or creates a pending personal entry. Approval shares only its name. Removing an association preserves the catalogue. Applications may repeat. Duplicating a stage copies all fields and contact links with a fresh identifier. Custom application statuses are explicitly classified as active or closed. Date-only entries stay date-only. Timed events use Europe/London wall time. The spring gap is invalid. Both occurrences of a repeated autumn minute share the same local display. The salary threshold compares only the selected currency.
 
-```bash
-bash start_be.sh
-# Or choose an available backend image tag:
-bash start_be.sh <image-tag>
-```
+The client sends versioned commands. A transaction locks the workspace revision for each mutation. A request ID deduplicates retries. On a conflict, copy the draft, reload and reconcile the newer version before editing again. Keep the tab open while recovering an interrupted save. No board records or session tokens are written to browser storage by the app.
 
-The script runs `down -v` before starting the stack, deleting the QA stack's
-existing volumes. Use it only with disposable local QA data. It selects a Docker
-Hub tag, so it does not necessarily run the newest backend source commit.
+CSV import accepts UTF-8 application rows up to 5 MiB. Include Company and Position. Optional columns are Status, Date (YYYY-MM-DD), Priority, Job ID and Notes. Type, when present, must be Application for a row to be included. Review duplicate choices carefully. Merge updates only supplied nonempty fields of one matching application. Repeated applications can always be created separately. CSV export includes hidden records and protects formula-like cells. It is a selected-field report. Use a database backup for recovery. Print uses the visible board. Native spreadsheet and word-processing formats, wider onboarding, historical migration and third-party integrations are future work.
 
-Swagger: `http://localhost:8083/api/docs/swagger-ui/index.html`.
+## Verification and operations
 
-```bash
-docker compose -f docker-compose.local.yml logs --tail 500
-```
-
-## Run tests and view reports
-
-Install the [Allure command-line tool](https://allurereport.org/docs/v2/install/)
-separately from the Python plugin.
-
-```bash
-python -m pytest tests --alluredir=allure_report --clean-alluredir
-allure serve allure_report
-```
-
-Run a smaller group while developing, for example `python -m pytest tests/product`.
-See the [browser test guide](UI/README.md) for Chrome and Firefox setup.
-
-## Repository map
-
-- [framework](framework): API clients, assertions, queries and helpers.
-- [data](data): test inputs and environment-specific configuration.
-- [tests](tests): API test cases and fixtures.
-- [UI](UI): Selenium tests.
-
-## Contribution checks
-
-```bash
-pre-commit install
-pre-commit run --all-files
-```
-
-## Database inspection
-
-Use your IDE's PostgreSQL tools or Database Navigator with the connection values
-from your local QA configuration. The existing [setup screenshot](db_navigator_setup.png)
-and [database-browser screenshot](db_navigator.png) illustrate the interface.
-
-## License
-
-See [LICENSE](LICENSE). Backend source: [Iced-Latte](https://github.com/Sunagatov/Iced-Latte).
+- `mvn test` runs unit tests. For database coverage use a separate local database named `intervia_test` with an empty `intervia` schema. Set `TEST_DB_URL=jdbc:postgresql://127.0.0.1:5432/intervia_test`, `TEST_DB_USER` and `TEST_DB_PASSWORD`. Tests write synthetic rows. The database suite skips when the loopback URL is absent.
+- Run `npm ci`, `npm run lint`, `npm test` and `npm run build` in `web/`. For browser tests install Chromium via `npx playwright install chromium` or set `CHROMIUM_PATH`. Start the built jar against disposable data as above using the local example email and a generated password. Set `TEST_PASSWORD` to that password in the test environment and run `npm run e2e`.
+- Build with `docker build --build-arg REVISION="$(git rev-parse HEAD)" -t intervia:local .`. In a dedicated schema, run the image once with migration credentials, `MIGRATE=true` and `MIGRATE_ONLY=true`. Grant only application data privileges to the runtime role. Run the service with runtime credentials and migrations disabled. Use a bounded, encrypted connection and a verified CA. The container runs as UID 10001. `GET /api/health` checks the database without returning private data.

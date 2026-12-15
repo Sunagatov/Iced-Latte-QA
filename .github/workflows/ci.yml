@@ -1,0 +1,66 @@
+name: Intervia
+on:
+  push:
+    branches: [development]
+  pull_request:
+    branches: [development]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+        env:
+          POSTGRES_DB: intervia_test
+          POSTGRES_USER: board
+          POSTGRES_PASSWORD: local-test-only
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U board -d intervia_test" --health-interval 5s --health-retries 12
+    env:
+      TEST_DB_URL: jdbc:postgresql://127.0.0.1:5432/intervia_test
+      TEST_DB_USER: board
+      TEST_DB_PASSWORD: local-test-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build and check client
+        working-directory: web
+        run: |
+          npm ci
+          npm run lint
+          npm test
+          npm run build
+          npx playwright install --with-deps chromium
+      - name: Exercise schema and server
+        run: |
+          PGPASSWORD="$TEST_DB_PASSWORD" psql -h 127.0.0.1 -U board -d intervia_test -v ON_ERROR_STOP=1 -c 'CREATE SCHEMA intervia'
+          mvn -B -ntp verify
+      - name: Test a real browser against disposable data
+        run: |
+          command -v htpasswd >/dev/null || sudo apt-get install -y apache2-utils
+          export OWNER_EMAIL=board@example.test OWNER_ID="$(cat /proc/sys/kernel/random/uuid)"
+          export TEST_PASSWORD="$(openssl rand -hex 18)"
+          export OWNER_HASH="$(printf '%s\n' "$TEST_PASSWORD" | htpasswd -niBC 12 board | cut -d: -f2)"
+          test -n "$OWNER_HASH"
+          export DB_USER="$TEST_DB_USER" DB_PASSWORD="$TEST_DB_PASSWORD" DB_URL="$TEST_DB_URL"
+          export SERVER_ADDRESS=127.0.0.1 SERVER_PORT=18084 SECURE_COOKIE=false MIGRATE=true
+          java -jar target/intervia-1.0.0.jar &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl --retry 25 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:18084/api/health
+          npm --prefix web run e2e
+      - name: Check container
+        run: docker build --build-arg REVISION="$GITHUB_SHA" -t "intervia:$GITHUB_SHA" .

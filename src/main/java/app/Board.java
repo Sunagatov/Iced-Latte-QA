@@ -1,0 +1,339 @@
+package app;
+
+import static app.Rules.*;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.*;
+import org.springframework.dao.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.*;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+
+record Entry(
+    UUID id,
+    String kind,
+    UUID parent,
+    Map<String, String> fields,
+    List<UUID> links,
+    UUID catalog,
+    String review) {}
+
+record Canonical(UUID id, String name, Map<String, String> details) {}
+
+record State(
+    long revision,
+    Map<String, String> prefs,
+    Map<String, List<String>> vocab,
+    List<Entry> rows,
+    List<Canonical> catalogue) {}
+
+record Command(
+    String action,
+    UUID id,
+    String kind,
+    UUID parent,
+    Map<String, String> fields,
+    List<UUID> links,
+    UUID catalog,
+    List<UUID> order,
+    Integer applications,
+    Integer stages) {}
+
+record Change(UUID request, long revision, List<Command> commands) {}
+
+@Service
+class Board {
+  private final JdbcTemplate db;
+  private final JsonMapper json;
+
+  Board(JdbcTemplate db, JsonMapper json) {
+    this.db = db;
+    this.json = json;
+  }
+
+  private Map<String, String> fields(String value) {
+    return json.readValue(value, new TypeReference<Map<String, String>>() {});
+  }
+
+  private Entry row(ResultSet rs, int ignored) throws SQLException {
+    var ids = (UUID[]) rs.getArray("links").getArray();
+    return new Entry(
+        rs.getObject("id", UUID.class),
+        rs.getString("kind"),
+        rs.getObject("parent", UUID.class),
+        fields(rs.getString("fields")),
+        List.of(ids),
+        rs.getObject("catalog_id", UUID.class),
+        rs.getString("state"));
+  }
+
+  @Transactional(isolation = Isolation.REPEATABLE_READ)
+  public State read(UUID owner) {
+    db.update("insert into workspace(owner) values (?) on conflict do nothing", owner);
+    var state = db.queryForMap("select * from workspace where owner=?", owner);
+    Map<String, List<String>> vocab =
+        json.readValue(state.get("vocabulary").toString(), new TypeReference<>() {});
+    var rows =
+        db.query(
+            """
+            select e.*, s.state, array(select contact_id from contact_link l
+              where l.owner=e.owner and l.record_id=e.id order by contact_id) as links
+            from entry e left join submission s on s.owner=e.owner and s.company_id=e.id
+            where e.owner=? order by position,id
+            """,
+            this::row,
+            owner);
+    var catalogue =
+        db.query(
+            "select * from catalogue order by name",
+            (r, i) ->
+                new Canonical(
+                    r.getObject("id", UUID.class),
+                    r.getString("name"),
+                    fields(r.getString("details"))));
+    return new State(
+        (long) state.get("revision"),
+        fields(state.get("preferences").toString()),
+        vocab,
+        rows,
+        catalogue);
+  }
+
+  // One locked revision covers hierarchy, relationship updates and preference writes.
+  @Transactional
+  public State write(UUID owner, Change change) {
+    check(
+        change.request() != null && change.commands() != null && !change.commands().isEmpty(),
+        "Missing change");
+    Long revision =
+        db.queryForObject(
+            "select revision from workspace where owner=? for update", Long.class, owner);
+    if (db.update(
+            "insert into receipt(owner,request_id) values(?,?) on conflict do nothing",
+            owner,
+            change.request())
+        == 0) {
+      if (revision != change.revision() + 1) throw new OptimisticLockingFailureException("Reload");
+      return read(owner);
+    }
+    if (!Objects.equals(change.revision(), revision))
+      throw new OptimisticLockingFailureException("Reload");
+    State state = read(owner);
+    var entries = new LinkedHashMap<UUID, Entry>();
+    state.rows().forEach(e -> entries.put(e.id(), e));
+    for (Command c : change.commands()) {
+      if (change.commands().size() > 1)
+        check(Set.of("create", "merge").contains(c.action()), "Invalid batch");
+      switch (c.action()) {
+        case "prefs" -> {
+          check(
+              c.fields().size() <= 32 && json.writeValueAsString(c.fields()).length() <= 500000,
+              "Invalid preferences");
+          db.update(
+              "update workspace set preferences=?::jsonb where owner=?",
+              json.writeValueAsString(c.fields()),
+              owner);
+        }
+        case "vocab" -> {
+          String group = c.kind(), value = c.fields().get("name").strip();
+          check(
+              Set.of("statuses", "types", "categories", "industries").contains(group)
+                  && !value.isBlank()
+                  && value.length() <= 100,
+              "Invalid option");
+          var list = state.vocab().computeIfAbsent(group, k -> new ArrayList<>());
+          check(list.stream().noneMatch(value::equalsIgnoreCase), "Already exists");
+          if ("statuses".equals(group)) {
+            check(APPLICATION.stream().noneMatch(value::equalsIgnoreCase), "Already exists");
+            if ("true".equals(c.fields().get("closed")))
+              state.vocab().computeIfAbsent("terminal", k -> new ArrayList<>()).add(value);
+          }
+          list.add(value);
+          db.update(
+              "update workspace set vocabulary=?::jsonb where owner=?",
+              json.writeValueAsString(state.vocab()),
+              owner);
+        }
+        case "create", "edit", "merge" -> save(owner, state, entries, c);
+        case "order" -> {
+          Entry target = existing(entries, c.id());
+          var siblings =
+              entries.values().stream()
+                  .filter(
+                      e ->
+                          Objects.equals(e.parent(), target.parent())
+                              && e.kind().equals(target.kind()))
+                  .map(Entry::id)
+                  .toList();
+          check(
+              c.order().size() == siblings.size() && new HashSet<>(c.order()).containsAll(siblings),
+              "Invalid order");
+          int index = 0;
+          for (UUID id : c.order())
+            db.update("update entry set position=? where owner=? and id=?", index++, owner, id);
+        }
+        case "delete" -> {
+          Entry target = existing(entries, c.id());
+          var children =
+              entries.values().stream()
+                  .filter(e -> target.id().equals(e.parent()) && e.kind().equals("application"))
+                  .map(Entry::id)
+                  .toList();
+          long stages =
+              entries.values().stream()
+                  .filter(
+                      e ->
+                          e.kind().equals("stage")
+                              && (target.id().equals(e.parent()) || children.contains(e.parent())))
+                  .count();
+          check(
+              Objects.equals(c.applications(), children.size())
+                  && Objects.equals(c.stages(), (int) stages),
+              "Confirm affected records");
+          db.update("delete from entry where owner=? and id=?", owner, target.id());
+        }
+        case "approve", "reject" -> review(owner, existing(entries, c.id()), c.action());
+        default -> throw new IllegalArgumentException("Unsupported change");
+      }
+    }
+    db.update("update workspace set revision=revision+1 where owner=?", owner);
+    db.update("delete from receipt where owner=? and applied_at<now()-interval '7 days'", owner);
+    return read(owner);
+  }
+
+  private Entry existing(Map<UUID, Entry> entries, UUID id) {
+    var entry = entries.get(id);
+    if (entry == null) throw new EmptyResultDataAccessException(1);
+    return entry;
+  }
+
+  private void save(UUID owner, State state, Map<UUID, Entry> entries, Command c) {
+    boolean create = "create".equals(c.action());
+    Entry old = create ? null : existing(entries, c.id());
+    check(c.id() != null && (!create || !entries.containsKey(c.id())), "Duplicate identifier");
+    String kind = create ? c.kind() : old.kind();
+    UUID parent = create ? c.parent() : old.parent();
+    if (parent != null) {
+      Entry p = existing(entries, parent);
+      check(
+          ("company".equals(p.kind()) && "application".equals(kind))
+              || ("application".equals(p.kind()) && "stage".equals(kind)),
+          "Invalid parent");
+    } else check(Set.of("company", "contact").contains(kind), "Missing parent");
+    Map<String, String> values = new HashMap<>();
+    if (!create) values.putAll(old.fields());
+    if ("merge".equals(c.action())) {
+      check("application".equals(kind) && parent.equals(c.parent()), "Invalid merge");
+      var matches =
+          state.rows().stream()
+              .filter(e -> parent.equals(e.parent()) && matches(e.fields(), c.fields()))
+              .toList();
+      check(matches.size() == 1 && matches.getFirst().id().equals(c.id()), "Ambiguous merge");
+      c.fields()
+          .forEach(
+              (key, v) -> {
+                check(
+                    Set.of("name", "status", "priority", "jobId", "date", "notes").contains(key),
+                    "Invalid import field");
+                if (!v.isBlank()) {
+                  values.put(key, v);
+                  if (key.equals("notes")) values.remove("notesHtml");
+                }
+              });
+    } else values.putAll(c.fields());
+    UUID catalog = create ? c.catalog() : old.catalog();
+    if (catalog != null) {
+      var company =
+          state.catalogue().stream().filter(e -> e.id().equals(catalog)).findFirst().orElseThrow();
+      check(
+          kind.equals("company") && company.name().equals(values.get("name")),
+          "Use the catalogue name");
+    }
+    validate(kind, values, state.vocab());
+    List<UUID> links = c.links() == null ? create ? List.of() : old.links() : c.links();
+    check(links.isEmpty() || Set.of("application", "stage").contains(kind), "Invalid contacts");
+    for (UUID id : links) check(existing(entries, id).kind().equals("contact"), "Invalid contact");
+    String body = json.writeValueAsString(values);
+    if (create) {
+      db.update(
+          """
+          insert into entry(owner,id,kind,parent,fields,position,catalog_id)
+          values(?,?,?,?,?::jsonb,(select coalesce(max(position),-1)+1 from entry where owner=?),?)
+          """,
+          owner,
+          c.id(),
+          kind,
+          parent,
+          body,
+          owner,
+          catalog);
+      if ("company".equals(kind) && catalog == null) {
+        check(
+            state.catalogue().stream()
+                .noneMatch(a -> normal(a.name()).equals(normal(values.get("name")))),
+            "Choose the approved company");
+        db.update(
+            "insert into submission(owner,company_id,proposed_name,state) values(?,?,?,'pending')",
+            owner,
+            c.id(),
+            values.get("name"));
+      }
+    } else {
+      db.update("update entry set fields=?::jsonb where owner=? and id=?", body, owner, c.id());
+      if ("company".equals(kind)
+          && catalog == null
+          && !values.get("name").equals(old.fields().get("name")))
+        db.update(
+            "update submission set proposed_name=?,state='pending',reviewed_at=null where owner=?"
+                + " and company_id=?",
+            values.get("name"),
+            owner,
+            c.id());
+    }
+    if (c.links() != null) {
+      db.update("delete from contact_link where owner=? and record_id=?", owner, c.id());
+      for (UUID id : links)
+        db.update(
+            "insert into contact_link(owner,record_id,contact_id) values(?,?,?)",
+            owner,
+            c.id(),
+            id);
+    }
+    entries.put(c.id(), new Entry(c.id(), kind, parent, values, links, catalog, null));
+  }
+
+  private boolean matches(Map<String, String> a, Map<String, String> b) {
+    String key =
+        !a.getOrDefault("jobId", "").isBlank() && !b.getOrDefault("jobId", "").isBlank()
+            ? "jobId"
+            : "name";
+    return normal(a.get(key)).equals(normal(b.get(key)));
+  }
+
+  private void review(UUID owner, Entry e, String action) {
+    check("pending".equals(e.review()), "Already reviewed");
+    boolean approve = action.equals("approve");
+    if (approve) {
+      UUID id = UUID.randomUUID();
+      // Only the explicitly reviewed name is promoted. Personal fields stay private.
+      db.update(
+          "insert into catalogue(id,name) values(?,?) on conflict do nothing",
+          id,
+          e.fields().get("name"));
+      db.update(
+          "update entry set catalog_id=(select id from catalogue where"
+              + " lower(trim(name))=lower(trim(?))) where owner=? and id=?",
+          e.fields().get("name"),
+          owner,
+          e.id());
+    }
+    db.update(
+        "update submission set state=?,reviewed_at=now() where owner=? and company_id=?",
+        approve ? "approved" : "rejected",
+        owner,
+        e.id());
+  }
+}
