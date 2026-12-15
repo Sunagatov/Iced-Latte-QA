@@ -2,14 +2,20 @@
 
 Intervia tracks applications and interview rounds on a single expandable board. One explicitly configured owner can sign in. There is no registration or default user. Records, contact links, private notes, preferences and custom vocabulary live in PostgreSQL.
 
+## Repository layout
+
+- [frontend/](frontend/) contains the React and TypeScript client, its package lock, unit tests and Playwright flows.
+- [backend/](backend/) contains the Java and Spring Boot API, Maven build, Liquibase migrations and PostgreSQL tests.
+- The root Dockerfile builds both directories into one image. The server packages the client from `frontend/dist` and serves it alongside the API on the same origin.
+
 ## Local development
 
 Use Java 21, Maven 3.9, Node 24 and PostgreSQL 17. Point the service at an empty development database. In that database, create the schema with `CREATE SCHEMA intervia;` as its development owner. Keep local environment values outside the checkout.
 
-1. Run `cd web && npm ci && npm run lint && npm test && npm run build`.
-2. From the root, run `mvn verify`. The jar serves the browser and API together.
+1. In `frontend/`, run `npm ci --ignore-scripts && npm run lint && npm test && npm run build`.
+2. From the repository root, run `mvn -f backend/pom.xml verify`. Rebuild the client before packaging any UI changes.
 3. Set the variables below in a private shell. Generate the password hash interactively with `htpasswd -nBC 12 owner` and store only the bcrypt portion after the colon as `OWNER_HASH`. Passwords must fit in 72 UTF-8 bytes. Use a random unique password stored in a password manager.
-4. For the local database only, set `MIGRATE=true`, `SERVER_ADDRESS=127.0.0.1`, `SERVER_PORT=18084` and `SECURE_COOKIE=false`. Run `java -jar target/intervia-1.0.0.jar`. Open http://127.0.0.1:18084/ and sign in.
+4. For the local database only, set `MIGRATE=true`, `SERVER_ADDRESS=127.0.0.1`, `SERVER_PORT=18084` and `SECURE_COOKIE=false`. Run `java -jar backend/target/intervia-1.0.0.jar`. Open <http://127.0.0.1:18084/> and sign in.
 
 | Variable | Value |
 | --- | --- |
@@ -33,6 +39,6 @@ CSV import accepts UTF-8 application rows up to 5 MiB. Include Company and Posit
 
 ## Verification and operations
 
-- `mvn test` runs unit tests. For database coverage use a separate local database named `intervia_test` with an empty `intervia` schema. Set `TEST_DB_URL=jdbc:postgresql://127.0.0.1:5432/intervia_test`, `TEST_DB_USER` and `TEST_DB_PASSWORD`. Tests write synthetic rows. The database suite skips when the loopback URL is absent.
-- Run `npm ci`, `npm run lint`, `npm test` and `npm run build` in `web/`. For browser tests install Chromium via `npx playwright install chromium` or set `CHROMIUM_PATH`. Start the built jar against disposable data as above using the local example email and a generated password. Set `TEST_PASSWORD` to that password in the test environment and run `npm run e2e`.
+- `mvn -f backend/pom.xml test` runs unit tests. For database coverage use a separate local database named `intervia_test` with an empty `intervia` schema. Set `TEST_DB_URL=jdbc:postgresql://127.0.0.1:5432/intervia_test`, `TEST_DB_USER` and `TEST_DB_PASSWORD`. Tests write synthetic rows. The database suite skips when the loopback URL is absent.
+- Run `npm ci --ignore-scripts`, `npm run lint`, `npm test` and `npm run build` in `frontend/`. For browser tests install Chromium via `npx playwright install chromium` or set `CHROMIUM_PATH`. Start the built jar against disposable data as above using the local example email and a generated password. Set `TEST_PASSWORD` to that password in the test environment and run `npm run e2e`.
 - Build with `docker build --build-arg REVISION="$(git rev-parse HEAD)" -t intervia:local .`. In a dedicated schema, run the image once with migration credentials, `MIGRATE=true` and `MIGRATE_ONLY=true`. Grant only application data privileges to the runtime role. Run the service with runtime credentials and migrations disabled. Use a bounded, encrypted connection and a verified CA. The container runs as UID 10001. `GET /api/health` checks the database without returning private data.

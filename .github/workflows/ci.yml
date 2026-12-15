@@ -1,9 +1,9 @@
 name: Intervia
 on:
   push:
-    branches: [development]
+    branches: [develop, development]
   pull_request:
-    branches: [development]
+    branches: [develop, development]
 permissions:
   contents: read
 jobs:
@@ -31,13 +31,14 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          cache-dependency-path: backend/pom.xml
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: frontend/package-lock.json
       - name: Build and check client
-        working-directory: web
+        working-directory: frontend
         run: |
           npm ci --ignore-scripts
           npm run lint
@@ -47,7 +48,7 @@ jobs:
       - name: Exercise schema and server
         run: |
           PGPASSWORD="$TEST_DB_PASSWORD" psql -h 127.0.0.1 -U board -d intervia_test -v ON_ERROR_STOP=1 -c 'CREATE SCHEMA intervia'
-          mvn -B -ntp verify
+          mvn -B -ntp -f backend/pom.xml verify
       - name: Test a real browser against disposable data
         run: |
           command -v htpasswd >/dev/null || sudo apt-get install -y apache2-utils
@@ -57,10 +58,10 @@ jobs:
           test -n "$OWNER_HASH"
           export DB_USER="$TEST_DB_USER" DB_PASSWORD="$TEST_DB_PASSWORD" DB_URL="$TEST_DB_URL"
           export SERVER_ADDRESS=127.0.0.1 SERVER_PORT=18084 SECURE_COOKIE=false MIGRATE=true
-          java -jar target/intervia-1.0.0.jar &
+          java -jar backend/target/intervia-1.0.0.jar &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           curl --retry 25 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:18084/api/health
-          npm --prefix web run e2e
+          npm --prefix frontend run e2e
       - name: Check container
         run: docker build --build-arg REVISION="$GITHUB_SHA" -t "intervia:$GITHUB_SHA" .
