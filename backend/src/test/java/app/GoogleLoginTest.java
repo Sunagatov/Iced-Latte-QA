@@ -184,41 +184,19 @@ class GoogleLoginTest {
   }
 
   @Test
-  void newAccountIsPrivateAndReturnsToSameBoard() throws Exception {
-    String sub = UUID.randomUUID().toString(), id = UUID.randomUUID().toString();
-    try (var first = new Browser()) {
-      first.login(sub, "first@example.test", "");
-      assertFalse(first.get("/api/session").get("owner").asBoolean());
-      assertTrue(first.get("/api/board").get("rows").isEmpty());
-      String create =
-          """
-          {"request":"%s","revision":0,"commands":[{"action":"create","kind":"company",
-          "id":"%s","fields":{"name":"Private %s","status":"Watching"}}]}
-          """
-              .formatted(UUID.randomUUID(), id, id);
-      first.request("/api/board", create, "wrong", 403);
-      first.post("/api/board", create, 200);
-      first.post(
-          "/api/board",
-          """
-          {"request":"%s","revision":1,"commands":[{"action":"approve","id":"%s"}]}
-          """
-              .formatted(UUID.randomUUID(), id),
-          403);
-      first.request("/api/logos/" + "a".repeat(64), null, null, 403);
-      first.post("/logout", "", 204);
-      first.request("/api/board", null, null, 401);
+  void onlyOwnerCanOpenTheBoardAndLogoutRevokesAccess() throws Exception {
+    try (var other = new Browser()) {
+      other.login("unrelated-id", "other@example.test", "non-owner");
+      other.request("/api/board", null, null, 401);
+      other.request("/api/logos/" + "a".repeat(64), null, null, 401);
     }
-    try (var again = new Browser();
-        var other = new Browser();
-        var owner = new Browser()) {
-      again.login(sub, "changed@example.test", "");
-      assertEquals(id, again.get("/api/board").get("rows").get(0).get("id").asString());
-      other.login(UUID.randomUUID().toString(), "first@example.test", "");
-      assertTrue(other.get("/api/board").get("rows").isEmpty());
+    try (var owner = new Browser()) {
       owner.login("owner-id", "owner@example.test", "");
       assertTrue(owner.get("/api/session").get("owner").asBoolean());
-      assertFalse(owner.get("/api/board").toString().contains(id));
+      assertTrue(owner.get("/api/board").has("rows"));
+      owner.request("/api/board", "{}", "wrong", 403);
+      owner.post("/logout", "", 204);
+      owner.request("/api/board", null, null, 401);
     }
   }
 

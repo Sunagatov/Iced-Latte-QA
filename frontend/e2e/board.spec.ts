@@ -331,7 +331,7 @@ test("private company profiles preserve aliases, use local logos and fall back s
   await expect(p.locator("#f-aliases")).toHaveValue(alias);
 });
 
-test("Google sign-in and registration appear only when configured", async ({
+test("Owner Google sign-in appears only when configured", async ({
   page,
 }) => {
   await page.goto("/");
@@ -348,7 +348,7 @@ test("Google sign-in and registration appear only when configured", async ({
   await page.setViewportSize({ width: 320, height: 660 });
   await page.goto("/?denied");
   await expect(
-    page.getByRole("heading", { name: "Sign in or sign up" }),
+    page.getByRole("heading", { name: "Sign in" }),
   ).toBeVisible();
   await expect(google).toHaveAttribute("href", "/oauth2/authorization/google");
   await expect(google).toBeVisible();
@@ -362,7 +362,7 @@ test("Google sign-in and registration appear only when configured", async ({
         .evaluate((el) => getComputedStyle(el).borderColor),
     );
   }
-  await expect(page.getByText(/creates a private workspace/)).toBeVisible();
+  await expect(page.getByText(/Only the owner/)).toBeVisible();
   await expect(page.getByRole("alert")).toHaveText(
     "Google sign-in failed. Please try again.",
   );

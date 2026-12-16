@@ -75,7 +75,7 @@ class Access {
         "csrf",
         csrf.getToken(),
         "authenticated",
-        auth != null && auth.isAuthenticated(),
+        isOwner(auth),
         "owner",
         isOwner(auth),
         "google",
@@ -100,9 +100,7 @@ class Access {
                         "/login",
                         "/error")
                     .permitAll()
-                    .requestMatchers("/api/board")
-                    .hasAnyRole("OWNER", "MEMBER")
-                    .requestMatchers("/api/logos/**")
+                    .requestMatchers("/api/board", "/api/logos/**")
                     .hasRole("OWNER")
                     .anyRequest()
                     .denyAll())
@@ -181,6 +179,7 @@ class LoginLimit extends OncePerRequestFilter {
       throws ServletException, IOException {
     if (req.getServletPath().equals("/login") && req.getMethod().equals("POST")) {
       if (!allowed(req.getRemoteAddr())) {
+        res.setHeader("Retry-After", "60");
         res.setStatus(429);
         return;
       }

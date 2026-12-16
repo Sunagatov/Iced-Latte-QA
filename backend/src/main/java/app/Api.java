@@ -6,8 +6,6 @@ import org.springframework.dao.*;
 import org.springframework.http.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -27,14 +25,6 @@ class Api {
 
   private UUID owner(Authentication session) {
     if (Access.isOwner(session)) return owner;
-    if (session instanceof OAuth2AuthenticationToken login
-        && login.isAuthenticated()
-        && "google".equals(login.getAuthorizedClientRegistrationId())
-        && login.getPrincipal() instanceof OidcUser user
-        && login.getAuthorities().stream().anyMatch(a -> "ROLE_MEMBER".equals(a.getAuthority()))) {
-      UUID member = GoogleAccounts.workspace(user.getSubject());
-      if (!member.equals(owner)) return member;
-    }
     throw new ResponseStatusException(HttpStatus.FORBIDDEN);
   }
 
@@ -52,13 +42,7 @@ class Api {
   @PostMapping("/board")
   State post(Authentication user, @RequestBody Change change) {
     try {
-      UUID workspace = owner(user);
-      if (!Access.isOwner(user)
-          && change.commands().stream()
-              .anyMatch(c -> "approve".equals(c.action()) || "reject".equals(c.action()))) {
-        throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-      }
-      return board.write(workspace, change);
+      return board.write(owner(user), change);
     } catch (OptimisticLockingFailureException e) {
       throw new ResponseStatusException(HttpStatus.CONFLICT);
     } catch (EmptyResultDataAccessException | NoSuchElementException e) {
