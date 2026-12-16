@@ -72,7 +72,7 @@ function SignIn({
         <div className="brand">
           <Brand />
         </div>
-        <h1>{t(session.google ? "Sign in or sign up" : "Sign in")}</h1>
+        <h1>{t("Sign in")}</h1>
         {session.google && (
           <>
             <a className="btn google" href="/oauth2/authorization/google">
@@ -97,7 +97,7 @@ function SignIn({
               {t("Continue with Google")}
             </a>
             <p className="signup-note">
-              {t("Your first Google sign-in creates a private workspace.")}
+              {t("Only the owner's Google account can sign in.")}
             </p>
             {session.password && (
               <div className="auth-divider">
@@ -117,7 +117,7 @@ function SignIn({
               } catch (e) {
                 setError(
                   e instanceof RequestError && e.status === 429
-                    ? "Try again in a minute."
+                    ? "Too many attempts. Please wait before trying again."
                     : "Sign-in denied.",
                 );
               } finally {

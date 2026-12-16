@@ -55,7 +55,7 @@ Use **Department**, **Team** and **Grade** to distinguish positions. Enter a **R
 
 Open **Upcoming interviews** to prepare for the next round. Choose an **Interview format** for each stage. After the interview, record the questions, score and feedback. Use **Waiting for feedback** to find the applications that need a follow-up.
 
-The owner can sign in with a password. When [Google sign-in](#google) is enabled, new users get separate private boards. The [local setup](#quick-start) gives you your own empty board.
+The owner can sign in with a password. When [Google sign-in](#google) is enabled, only the owner can sign in with their verified Google account. The [local setup](#quick-start) gives you your own empty board.
 
 ---
 
@@ -188,7 +188,7 @@ The [React client](frontend/src/transport.ts) and [Spring controllers](backend/s
 |---|---|---|
 | GET | `/api/health` | Check database connectivity without exposing board data. |
 | GET | `/api/session` | Read sign-in options, authentication state and the CSRF token. |
-| GET | `/oauth2/authorization/google` | Begin Google sign-in or registration when enabled. |
+| GET | `/oauth2/authorization/google` | Begin owner Google sign-in when enabled. |
 | POST | `/login` | Submit form fields `username` (the owner email) and `password`. |
 | GET | `/api/board` | Load the signed-in user's records, catalogue, preferences and revision. |
 | GET | [`/api/logos/{key}`](backend/src/main/java/app/Logos.java) | Read a private WebP icon as the signed-in owner. |
@@ -203,13 +203,13 @@ A missing session on a board read returns `401`. An invalid CSRF token returns `
 
 <a id="google"></a>
 
-### Google sign-in and sign-up
+### Owner Google sign-in
 
 1. In [Google Auth Platform](https://console.cloud.google.com/auth/clients), create a **Web application** OAuth client. Register the exact HTTPS redirect URI `https://your-host/login/oauth2/code/google`. Set the audience and add test users if the app is in testing.
 2. Store the client ID and secret in the server's secret manager. Set `ORIGIN` to the HTTPS origin without a trailing slash. Enable the `google` profile and restart the server. Leave this profile off for password-only access.
-3. Choose **Continue with Google**. The first successful login creates a workspace. Later logins use the same Google account ID, even if the email changes.
+3. Choose **Continue with Google**. Only the configured owner can open the board. Both sign-in methods use the same workspace. Earlier member data is preserved and inaccessible.
 
-Spring Security verifies the ID token and the authorization code flow uses PKCE, state and a nonce. The app requests only `openid` and `email`. A Google account needs a verified email. The configured owner retains the password workspace. Only the owner can approve catalogue names or read the private logo mirror.
+Spring Security verifies the ID token and the authorization code flow uses PKCE, state and a nonce. The app requests only `openid` and `email`. The verified email must match the configured owner. A configured subject must also match. The configured owner retains the password workspace. Only the owner can approve catalogue names or read the private logo mirror.
 
 <details>
 <summary><strong>Owner configuration and deployment</strong></summary>
@@ -235,7 +235,7 @@ Use HTTPS and secure cookies outside loopback. Allow only the reverse proxy to r
 
 ## 🧪 Testing
 
-Run these checks from the repository root after building the frontend. The database suite includes [a local OpenID Connect provider](backend/src/test/java/app/GoogleLoginTest.java) that exercises signed tokens, callback failures, first login, repeat login, logout and workspace isolation. It needs no external credentials.
+Run these checks from the repository root after building the frontend. The database suite includes [a local OpenID Connect provider](backend/src/test/java/app/GoogleLoginTest.java) that exercises signed tokens, callback failures, owner access, logout and rejection of unrelated Google accounts. It needs no external credentials.
 
 ```bash
 npm --prefix frontend run lint

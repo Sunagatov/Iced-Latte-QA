@@ -25,9 +25,9 @@ class GoogleAccountsTest {
     assertThrows(
         OAuth2AuthenticationException.class,
         () -> gmail.principal(token("example@gmail.com", false)));
-    assertFalse(
-        gmail.principal(token("example+other@gmail.com", true)).getAuthorities().stream()
-            .anyMatch(a -> "ROLE_OWNER".equals(a.getAuthority())));
+    for (var other : java.util.List.of("example+other@gmail.com", "other@gmail.com")) {
+      assertThrows(OAuth2AuthenticationException.class, () -> gmail.principal(token(other, true)));
+    }
     var thirdParty = new GoogleAccounts("example@example.test", "");
     assertThrows(
         OAuth2AuthenticationException.class,
