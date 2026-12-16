@@ -99,6 +99,7 @@ export function Editor({
   }, [catalog]);
   async function submit(): Promise<boolean> {
     clearTimeout(timer.current);
+    timer.current = 0;
     const el = form.current!;
     if (!el.checkValidity()) {
       setError("Check the highlighted fields.");
@@ -233,7 +234,7 @@ export function Editor({
           list={choices ? key + "-choices" : undefined}
           min={numeric ? (key === "duration" ? 1 : 0) : undefined}
           step={numeric ? (key === "duration" ? 1 : 0.01) : undefined}
-          maxLength={key === "name" ? 250 : 100000}
+          maxLength={key === "name" ? 250 : key === "aliases" ? 500 : 100000}
         />
         {choices && (
           <datalist id={key + "-choices"}>
@@ -276,7 +277,12 @@ export function Editor({
     return (
       <div className="field full">
         <label htmlFor={"f-" + key}>{t(label)}</label>
-        <textarea id={"f-" + key} name={key} defaultValue={f[key]} />
+        <textarea
+          id={"f-" + key}
+          name={key}
+          maxLength={100000}
+          defaultValue={f[key]}
+        />
       </div>
     );
   }
@@ -411,6 +417,7 @@ export function Editor({
       <form
         className="form"
         id="editForm"
+        inert={busy}
         key={catalog?.id}
         ref={form}
         onSubmit={(e) => {
@@ -418,9 +425,6 @@ export function Editor({
           if (!busy) inflight.current = submit();
         }}
         onInput={(e) => {
-          if ((e.target as Element).id !== "catalogSelect") schedule();
-        }}
-        onChange={(e) => {
           if ((e.target as Element).id !== "catalogSelect") schedule();
         }}
       >
@@ -442,10 +446,13 @@ export function Editor({
                           if (
                             !dirty.current ||
                             confirm(t("Discard this new record?"))
-                          )
+                          ) {
+                            dirty.current = false;
+                            setError("");
                             setCatalog(
                               catChoices.find((c) => c.id === e.target.value),
                             );
+                          }
                         }}
                       >
                         <option value="">{t("New company")}</option>

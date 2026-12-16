@@ -507,3 +507,49 @@ test("all sections share a fixed brand and keep navigation available at every wi
   await expect(sidebar).toBeVisible();
   await expect(p.locator("main")).not.toHaveAttribute("inert");
 });
+
+test("one review saves mixed decisions once and can retry inside the modal", async ({
+  page: p,
+}) => {
+  await openWorkspace(p);
+  const first = "Publish " + unique(),
+    second = "Keep private " + unique();
+  await add(p, first);
+  await add(p, second);
+  await p.locator("#nav button").nth(1).click();
+  await p.locator(".review").click();
+  const decisions = p.locator(".decision");
+  await decisions
+    .filter({ hasText: first })
+    .getByText(/approve/i)
+    .click();
+  await decisions
+    .filter({ hasText: second })
+    .getByText(/reject/i)
+    .click();
+  const before = await (await p.request.get("/api/board")).json();
+  const sent: string[] = [];
+  await p.route("**/api/board", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    sent.push(route.request().postData()!);
+    if (sent.length === 1) {
+      await route.fetch();
+      return route.abort();
+    }
+    return route.continue();
+  });
+  await p.locator("dialog footer .primary").click();
+  await p
+    .getByRole("dialog")
+    .getByRole("button", { name: "Retry", exact: true })
+    .click({ timeout: 6000 });
+  await expect(p.locator("dialog")).toHaveCount(0);
+  expect(sent).toHaveLength(2);
+  expect(sent[0]).toBe(sent[1]);
+  const after = await (await p.request.get("/api/board")).json();
+  expect(after.revision).toBe(before.revision + 1);
+  expect(after.catalogue.map((c: { name: string }) => c.name)).toContain(first);
+  expect(after.catalogue.map((c: { name: string }) => c.name)).not.toContain(
+    second,
+  );
+});

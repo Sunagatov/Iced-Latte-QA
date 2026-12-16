@@ -27,15 +27,12 @@ export function Review({
   async function save() {
     setSaving(true);
     setError(false);
-    // Each approval publishes a name. Only write explicit choices, in revision order.
-    for (const r of selected) {
-      if (!(await commit([{ id: r.id, action: choices[r.id] }]))) {
-        setSaving(false);
-        setError(true);
-        return;
-      }
+    const decisions = selected.map(({ id }) => ({ id, action: choices[id] }));
+    if (await commit(decisions)) close();
+    else {
+      setSaving(false);
+      setError(true);
     }
-    close();
   }
   return (
     <LibraryDialog title="Company names" close={close} busy={saving}>
@@ -97,7 +94,7 @@ export function Review({
       </div>
       {error && (
         <p role="alert">
-          {t("Some decisions could not be saved. Check the pending names.")}
+          {t("No decisions were saved. Check the pending names.")}
         </p>
       )}
       <footer>

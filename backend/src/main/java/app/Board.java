@@ -40,9 +40,44 @@ record Command(
     UUID catalog,
     List<UUID> order,
     Integer applications,
-    Integer stages) {}
+    Integer stages) {
+  boolean review() {
+    return "approve".equals(action) || "reject".equals(action);
+  }
 
-record Change(UUID request, long revision, List<Command> commands) {}
+  void validateInput() {
+    check(action != null, "Missing action");
+    if (!"prefs".equals(action) && !"vocab".equals(action)) check(id != null, "Missing identifier");
+    if ("create".equals(action) || "vocab".equals(action)) check(kind != null, "Missing kind");
+    if (Set.of("create", "edit", "merge", "profile", "prefs", "vocab").contains(action))
+      check(
+          fields != null && fields.values().stream().noneMatch(Objects::isNull), "Invalid fields");
+    if (links != null)
+      check(
+          links.stream().noneMatch(Objects::isNull) && new HashSet<>(links).size() == links.size(),
+          "Invalid contacts");
+  }
+}
+
+record Change(UUID request, long revision, List<Command> commands) {
+  void validateInput() {
+    check(request != null && commands != null && !commands.isEmpty(), "Missing change");
+    var ids = new HashSet<UUID>();
+    for (var command : commands) {
+      check(command != null, "Missing command");
+      command.validateInput();
+      if (commands.size() == 1) return;
+      boolean compatible =
+          switch (commands.getFirst().action()) {
+            case "profile" -> "profile".equals(command.action());
+            case "approve", "reject" -> command.review();
+            case "create", "merge" -> Set.of("create", "merge").contains(command.action());
+            default -> false;
+          };
+      check(compatible && ids.add(command.id()), "Invalid batch");
+    }
+  }
+}
 
 @Service
 class Board {
@@ -70,10 +105,18 @@ class Board {
         rs.getString("state"));
   }
 
-  @Transactional(isolation = Isolation.REPEATABLE_READ)
+  // All writes lock the same workspace. The shared lock keeps the snapshot
+  // consistent while allowing simultaneous readers, including on first login.
+  @Transactional
   public State read(UUID owner) {
+    String sql = "select * from workspace where owner=? for share";
+    var workspace = db.queryForList(sql, owner);
+    if (!workspace.isEmpty()) return snapshot(owner, workspace.getFirst());
     db.update("insert into workspace(owner) values (?) on conflict do nothing", owner);
-    var state = db.queryForMap("select * from workspace where owner=?", owner);
+    return snapshot(owner, db.queryForMap(sql, owner));
+  }
+
+  private State snapshot(UUID owner, Map<String, Object> state) {
     Map<String, List<String>> vocab =
         json.readValue(state.get("vocabulary").toString(), new TypeReference<>() {});
     var rows =
@@ -105,40 +148,51 @@ class Board {
   // One locked revision covers hierarchy, relationship updates and preference writes.
   @Transactional
   public State write(UUID owner, Change change) {
-    check(
-        change.request() != null && change.commands() != null && !change.commands().isEmpty(),
-        "Missing change");
-    Long revision =
-        db.queryForObject(
-            "select revision from workspace where owner=? for update", Long.class, owner);
+    change.validateInput();
+    var workspace = db.queryForMap("select * from workspace where owner=? for update", owner);
+    long revision = (long) workspace.get("revision");
     if (db.update(
             "insert into receipt(owner,request_id) values(?,?) on conflict do nothing",
             owner,
             change.request())
         == 0) {
       if (revision != change.revision() + 1) throw new OptimisticLockingFailureException("Reload");
-      return read(owner);
+      return snapshot(owner, workspace);
     }
-    if (!Objects.equals(change.revision(), revision))
-      throw new OptimisticLockingFailureException("Reload");
-    State state = read(owner);
+    if (change.revision() != revision) throw new OptimisticLockingFailureException("Reload");
+    Command first = change.commands().getFirst();
+    if ("prefs".equals(first.action())) {
+      String preferences = json.writeValueAsString(first.fields());
+      check(first.fields().size() <= 32 && preferences.length() <= 500000, "Invalid preferences");
+      workspace =
+          db.queryForMap(
+              "update workspace set preferences=?::jsonb, revision=revision+1 where owner=?"
+                  + " returning *",
+              preferences,
+              owner);
+    } else {
+      apply(owner, snapshot(owner, workspace), change.commands());
+      workspace =
+          db.queryForMap(
+              "update workspace set revision=revision+1 where owner=? returning *", owner);
+    }
+    db.update("delete from receipt where owner=? and applied_at<now()-interval '7 days'", owner);
+    return snapshot(owner, workspace);
+  }
+
+  private void apply(UUID owner, State state, List<Command> commands) {
     var entries = new LinkedHashMap<UUID, Entry>();
     state.rows().forEach(e -> entries.put(e.id(), e));
-    boolean profiles = "profile".equals(change.commands().getFirst().action());
-    var profiled = new HashSet<UUID>();
-    for (Command c : change.commands()) {
-      if (change.commands().size() > 1)
-        check(
-            profiles
-                ? "profile".equals(c.action())
-                : Set.of("create", "merge").contains(c.action()),
-            "Invalid batch");
+    if (commands.getFirst().review()) {
+      review(owner, entries, commands);
+      return;
+    }
+    for (Command c : commands) {
       switch (c.action()) {
         case "profile" -> {
           Entry company = existing(entries, c.id());
           check(
               "company".equals(company.kind())
-                  && profiled.add(c.id())
                   && c.links() == null
                   && !c.fields().isEmpty()
                   && Set.of("name", "aliases", "website", "careers", "industry", "logoKey")
@@ -146,80 +200,79 @@ class Board {
               "Invalid company profile");
           save(owner, state, entries, c);
         }
-        case "prefs" -> {
-          check(
-              c.fields().size() <= 32 && json.writeValueAsString(c.fields()).length() <= 500000,
-              "Invalid preferences");
-          db.update(
-              "update workspace set preferences=?::jsonb where owner=?",
-              json.writeValueAsString(c.fields()),
-              owner);
-        }
-        case "vocab" -> {
-          String group = c.kind(), value = c.fields().get("name").strip();
-          check(
-              Set.of("statuses", "types", "categories", "industries").contains(group)
-                  && !value.isBlank()
-                  && value.length() <= 100,
-              "Invalid option");
-          var list = state.vocab().computeIfAbsent(group, k -> new ArrayList<>());
-          check(list.stream().noneMatch(value::equalsIgnoreCase), "Already exists");
-          if ("statuses".equals(group)) {
-            check(APPLICATION.stream().noneMatch(value::equalsIgnoreCase), "Already exists");
-            if ("true".equals(c.fields().get("closed")))
-              state.vocab().computeIfAbsent("terminal", k -> new ArrayList<>()).add(value);
-          }
-          list.add(value);
-          db.update(
-              "update workspace set vocabulary=?::jsonb where owner=?",
-              json.writeValueAsString(state.vocab()),
-              owner);
-        }
+        case "vocab" -> addOption(owner, state, c);
         case "create", "edit", "merge" -> save(owner, state, entries, c);
-        case "order" -> {
-          Entry target = existing(entries, c.id());
-          var siblings =
-              entries.values().stream()
-                  .filter(
-                      e ->
-                          Objects.equals(e.parent(), target.parent())
-                              && e.kind().equals(target.kind()))
-                  .map(Entry::id)
-                  .toList();
-          check(
-              c.order().size() == siblings.size() && new HashSet<>(c.order()).containsAll(siblings),
-              "Invalid order");
-          int index = 0;
-          for (UUID id : c.order())
-            db.update("update entry set position=? where owner=? and id=?", index++, owner, id);
-        }
-        case "delete" -> {
-          Entry target = existing(entries, c.id());
-          var children =
-              entries.values().stream()
-                  .filter(e -> target.id().equals(e.parent()) && e.kind().equals("application"))
-                  .map(Entry::id)
-                  .toList();
-          long stages =
-              entries.values().stream()
-                  .filter(
-                      e ->
-                          e.kind().equals("stage")
-                              && (target.id().equals(e.parent()) || children.contains(e.parent())))
-                  .count();
-          check(
-              Objects.equals(c.applications(), children.size())
-                  && Objects.equals(c.stages(), (int) stages),
-              "Confirm affected records");
-          db.update("delete from entry where owner=? and id=?", owner, target.id());
-        }
-        case "approve", "reject" -> review(owner, existing(entries, c.id()), c.action());
+        case "order" -> reorder(owner, entries, c);
+        case "delete" -> delete(owner, entries, c);
         default -> throw new IllegalArgumentException("Unsupported change");
       }
     }
-    db.update("update workspace set revision=revision+1 where owner=?", owner);
-    db.update("delete from receipt where owner=? and applied_at<now()-interval '7 days'", owner);
-    return read(owner);
+  }
+
+  private void addOption(UUID owner, State state, Command c) {
+    String group = c.kind(), value = c.fields().getOrDefault("name", "").strip();
+    check(
+        Set.of("statuses", "types", "categories", "industries").contains(group)
+            && !value.isBlank()
+            && value.length() <= 100,
+        "Invalid option");
+    var list = state.vocab().computeIfAbsent(group, k -> new ArrayList<>());
+    check(list.stream().noneMatch(value::equalsIgnoreCase), "Already exists");
+    if ("statuses".equals(group)) {
+      check(APPLICATION.stream().noneMatch(value::equalsIgnoreCase), "Already exists");
+      if ("true".equals(c.fields().get("closed")))
+        state.vocab().computeIfAbsent("terminal", k -> new ArrayList<>()).add(value);
+    }
+    list.add(value);
+    db.update(
+        "update workspace set vocabulary=?::jsonb where owner=?",
+        json.writeValueAsString(state.vocab()),
+        owner);
+  }
+
+  private void reorder(UUID owner, Map<UUID, Entry> entries, Command c) {
+    Entry target = existing(entries, c.id());
+    var siblings =
+        entries.values().stream()
+            .filter(
+                e -> Objects.equals(e.parent(), target.parent()) && e.kind().equals(target.kind()))
+            .map(Entry::id)
+            .toList();
+    check(
+        c.order() != null
+            && c.order().size() == siblings.size()
+            && new HashSet<>(c.order()).containsAll(siblings),
+        "Invalid order");
+
+    db.update(
+        """
+        update entry e set position = ordered.position - 1
+        from unnest(?::uuid[]) with ordinality as ordered(id,position)
+        where e.owner=? and e.id=ordered.id and e.position<>ordered.position-1
+        """,
+        c.order().toArray(UUID[]::new),
+        owner);
+  }
+
+  private void delete(UUID owner, Map<UUID, Entry> entries, Command c) {
+    Entry target = existing(entries, c.id());
+    var children =
+        entries.values().stream()
+            .filter(e -> target.id().equals(e.parent()) && e.kind().equals("application"))
+            .map(Entry::id)
+            .collect(java.util.stream.Collectors.toSet());
+    long stages =
+        entries.values().stream()
+            .filter(
+                e ->
+                    e.kind().equals("stage")
+                        && (target.id().equals(e.parent()) || children.contains(e.parent())))
+            .count();
+    check(
+        Objects.equals(c.applications(), children.size())
+            && Objects.equals(c.stages(), (int) stages),
+        "Confirm affected records");
+    db.update("delete from entry where owner=? and id=?", owner, target.id());
   }
 
   private Entry existing(Map<UUID, Entry> entries, UUID id) {
@@ -231,7 +284,7 @@ class Board {
   private void save(UUID owner, State state, Map<UUID, Entry> entries, Command c) {
     boolean create = "create".equals(c.action());
     Entry old = create ? null : existing(entries, c.id());
-    check(c.id() != null && (!create || !entries.containsKey(c.id())), "Duplicate identifier");
+    check(!create || !entries.containsKey(c.id()), "Duplicate identifier");
     String kind = create ? c.kind() : old.kind();
     UUID parent = create ? c.parent() : old.parent();
     if (parent != null) {
@@ -244,7 +297,9 @@ class Board {
     Map<String, String> values = new HashMap<>();
     if (!create) values.putAll(old.fields());
     if ("merge".equals(c.action())) {
-      check("application".equals(kind) && parent.equals(c.parent()), "Invalid merge");
+      check(
+          "application".equals(kind) && parent.equals(c.parent()) && c.links() == null,
+          "Invalid merge");
       var matches =
           state.rows().stream()
               .filter(e -> parent.equals(e.parent()) && matches(e.fields(), c.fields()))
@@ -255,8 +310,17 @@ class Board {
               (key, v) -> {
                 check(
                     Set.of(
-                            "name", "status", "priority", "jobId", "date", "notes", "department",
-                            "team", "grade", "referralPerson", "gmailThread")
+                            "name",
+                            "status",
+                            "priority",
+                            "jobId",
+                            "date",
+                            "notes",
+                            "department",
+                            "team",
+                            "grade",
+                            "referralPerson",
+                            "gmailThread")
                         .contains(key),
                     "Invalid import field");
                 if (!v.isBlank()) {
@@ -274,7 +338,8 @@ class Board {
           "Use the catalogue name");
     }
     validate(kind, values, state.vocab());
-    List<UUID> links = c.links() == null ? create ? List.of() : old.links() : c.links();
+    List<UUID> previousLinks = create ? List.of() : old.links();
+    List<UUID> links = c.links() == null ? previousLinks : c.links();
     check(links.isEmpty() || Set.of("application", "stage").contains(kind), "Invalid contacts");
     for (UUID id : links) check(existing(entries, id).kind().equals("contact"), "Invalid contact");
     String body = json.writeValueAsString(values);
@@ -314,14 +379,15 @@ class Board {
             owner,
             c.id());
     }
-    if (c.links() != null) {
-      db.update("delete from contact_link where owner=? and record_id=?", owner, c.id());
-      for (UUID id : links)
+    if (c.links() != null && !Set.copyOf(previousLinks).equals(Set.copyOf(links))) {
+      if (!previousLinks.isEmpty())
+        db.update("delete from contact_link where owner=? and record_id=?", owner, c.id());
+      if (!links.isEmpty())
         db.update(
-            "insert into contact_link(owner,record_id,contact_id) values(?,?,?)",
+            "insert into contact_link(owner,record_id,contact_id) select ?,?,unnest(?::uuid[])",
             owner,
             c.id(),
-            id);
+            links.toArray(UUID[]::new));
     }
     entries.put(c.id(), new Entry(c.id(), kind, parent, values, links, catalog, null));
   }
@@ -331,30 +397,45 @@ class Board {
         !a.getOrDefault("jobId", "").isBlank() && !b.getOrDefault("jobId", "").isBlank()
             ? "jobId"
             : "name";
-    return normal(a.get(key)).equals(normal(b.get(key)));
+    return normal(a.get(key)).equals(normal(b.getOrDefault(key, "")));
   }
 
-  private void review(UUID owner, Entry e, String action) {
-    check("pending".equals(e.review()), "Already reviewed");
-    boolean approve = action.equals("approve");
-    if (approve) {
-      UUID id = UUID.randomUUID();
-      // Only the explicitly reviewed name is promoted. Personal fields stay private.
+  private void review(UUID owner, Map<UUID, Entry> entries, List<Command> decisions) {
+    for (Command c : decisions)
+      check("pending".equals(existing(entries, c.id()).review()), "Already reviewed");
+
+    UUID[] approved =
+        decisions.stream()
+            .filter(c -> "approve".equals(c.action()))
+            .map(Command::id)
+            .toArray(UUID[]::new);
+    if (approved.length > 0) {
+      // Publish only names. A prior approval may already define the canonical spelling.
       db.update(
-          "insert into catalogue(id,name) values(?,?) on conflict do nothing",
-          id,
-          e.fields().get("name"));
-      db.update(
-          "update entry set catalog_id=(select id from catalogue where"
-              + " lower(trim(name))=lower(trim(?))) where owner=? and id=?",
-          e.fields().get("name"),
+          """
+          insert into catalogue(id,name)
+          select gen_random_uuid(), fields->>'name' from entry where owner=? and id=any(?::uuid[])
+          on conflict do nothing
+          """,
           owner,
-          e.id());
+          approved);
+      db.update(
+          """
+          update entry e set catalog_id=c.id, fields=jsonb_set(e.fields,'{name}',to_jsonb(c.name))
+          from catalogue c where lower(trim(c.name))=lower(trim(e.fields->>'name'))
+          and e.owner=? and e.id=any(?::uuid[])
+          """,
+          owner,
+          approved);
     }
     db.update(
-        "update submission set state=?,reviewed_at=now() where owner=? and company_id=?",
-        approve ? "approved" : "rejected",
+        """
+        update submission set state=case when company_id=any(?::uuid[]) then 'approved' else 'rejected' end,
+          reviewed_at=now()
+        where owner=? and company_id=any(?::uuid[])
+        """,
+        approved,
         owner,
-        e.id());
+        decisions.stream().map(Command::id).toArray(UUID[]::new));
   }
 }

@@ -54,7 +54,7 @@
 
 Intervia keeps a job search organised around **companies → applications → interview stages**. Each application has its own timeline, contacts and notes, even when you apply for several roles at the same company.
 
-In **Contacts** and **Companies**, press `/` to search. Choose a name to see linked applications and interview stages. On a phone, **Back** returns to the same search and scroll position. Owners can stage company name approvals under **Review** and undo them before choosing **Save decisions**. Only approved names enter the shared catalogue.
+In **Contacts** and **Companies**, press `/` to search. Choose a name to see linked applications and interview stages. On a phone, **Back** returns to the same search and scroll position. Owners can stage company name approvals under **Review** and undo them before choosing **Save decisions**. Intervia saves all selected decisions together. Only approved names enter the shared catalogue.
 
 Use **Settings** to follow the system theme or choose light or dark mode, switch languages, manage interview options and import or export CSV files.
 
@@ -175,7 +175,7 @@ When you are finished with the disposable board, `docker rm -fv intervia-readme-
 ## 📚 Guides & Features
 
 - **[Organise the board](frontend/src/Board.tsx)** – Pin a company, hide a row or use Shift+F10 to open its menu. Duplicate a stage to reuse its details and contact links.
-- **[Find an application](frontend/src/model.ts)** – Combine location, status, source and date filters. Salary thresholds use the selected currency. Custom statuses can count as active or closed.
+- **[Find an application](frontend/src/model.ts)** – Combine location, status, source and date filters. Date ranges require a date on the application or a matching stage. Salary thresholds use the selected currency. Custom statuses can count as active or closed.
 - **[Explore company profiles](frontend/src/Editor.tsx)** – Search by current or former names, see the company logo and open its website or careers page. Links open in a new tab without sending the tracker address.
 - **[Manage companies](backend/src/main/java/app/Board.java)** – Add a catalogue company or keep a new entry private while pending. Approval shares only the company name. Removing a personal entry preserves the catalogue.
 - **[Schedule interviews](backend/src/main/java/app/Rules.java)** – Dates can stand alone. Times follow Europe/London. The spring clock change skips an hour, and both occurrences of an autumn minute display the same local time.
@@ -191,7 +191,7 @@ Company,Position,Status,Date,Priority,Job ID,Notes
 Orbit Finch,Platform Engineer,In progress,2026-04-02,High,OF-204,Prepare system design questions
 ```
 
-Review duplicates before confirming. **Merge** updates only supplied, non-empty fields on a single matching application. Create another application to keep repeated attempts separate.
+The preview matches company names first, then unique aliases. When two companies share an alias, use the current name in the file. Review duplicates before confirming. **Merge** updates only supplied, non-empty fields on a single matching application. Create another application to keep repeated attempts separate.
 
 The optional application columns include `Department`, `Team`, `Grade`, `Referral person` and `Gmail thread`. The export also includes `Interview format` on stage rows. Import reads applications only. Treat exports as private because they can include hidden records, names and mailbox links. The report escapes formula-like cells and contains selected fields only. Use a database backup for a full restore.
 

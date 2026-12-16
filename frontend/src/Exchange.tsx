@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Drawer, Button, useT } from "./ui";
 import { preview, report, changes, type Candidate } from "./csv";
 import type { State, Commit } from "./model";
@@ -21,6 +21,7 @@ export function Exchange({
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [result, setResult] = useState("");
+  const selection = useRef(0);
   function download() {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
@@ -30,9 +31,11 @@ export function Exchange({
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
-  async function load(file: File) {
+  async function load(file?: File) {
+    const current = ++selection.current;
     setError("");
     setRows(undefined);
+    if (!file) return;
     if (
       !file.name.toLowerCase().endsWith(".csv") ||
       file.size > 5 * 1024 * 1024
@@ -41,16 +44,21 @@ export function Exchange({
       return;
     }
     try {
+      const buffer = await file.arrayBuffer();
+      if (current !== selection.current) return;
       const next = preview(
-        new TextDecoder("utf-8", { fatal: true }).decode(
-          await file.arrayBuffer(),
-        ),
+        new TextDecoder("utf-8", { fatal: true }).decode(buffer),
         state,
       );
       setRows(next.rows);
       setExcluded(next.excluded);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Invalid file");
+      if (current === selection.current)
+        setError(
+          e instanceof Error && !(e instanceof TypeError)
+            ? e.message
+            : "Invalid file",
+        );
     }
   }
   if (mode === "export")
@@ -155,9 +163,7 @@ export function Exchange({
             type="file"
             accept=".csv"
             disabled={busy}
-            onChange={(e) => {
-              if (e.target.files?.[0]) void load(e.target.files[0]);
-            }}
+            onChange={(e) => void load(e.target.files?.[0])}
           />
           {rows && (
             <>
@@ -175,6 +181,7 @@ export function Exchange({
               {rows.map((r, i) => (
                 <div className="preview" key={r.line}>
                   <strong>
+                    {r.alias && r.alias + " → "}
                     {r.company} · {r.fields.name}
                   </strong>{" "}
                   {r.duplicate && t("Duplicate")}

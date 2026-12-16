@@ -60,6 +60,8 @@ export function isGmailThread(value: string) {
     const url = new URL(value);
     return (
       url.pathname.startsWith("/mail/") &&
+      url.pathname === value.slice(url.origin.length).split(/[?#]/, 1)[0] &&
+      !url.pathname.includes("//") &&
       /^#.+\/[A-Za-z0-9_-]{8,}$/.test(url.hash)
     );
   } catch {
@@ -69,7 +71,7 @@ export function isGmailThread(value: string) {
 export const unique = (values: string[]) => [
   ...new Set(values.filter(Boolean)),
 ];
-export const terminals = [
+const terminals = [
   "Rejected",
   "Withdrawn by candidate",
   "Closed by employer",
@@ -77,18 +79,19 @@ export const terminals = [
   "Joined",
   "Offer declined",
 ];
-export const london = (now = new Date()) => {
-  const f = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Europe/London",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
-  return f.format(now);
-};
+export function closedStatuses(vocab: State["vocab"]) {
+  return new Set([...terminals, ...(vocab.terminal || [])]);
+}
+const londonTime = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Europe/London",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+export const london = (now = new Date()) => londonTime.format(now);
 export function upcoming(f: Fields, now: string) {
   return (
     ["Scheduled", "Rescheduled"].includes(f.status) &&
@@ -134,8 +137,8 @@ export function view(state: State, p: Fields, now = london()) {
           Number(a.fields.pinned === "true") ||
         (p.sort === "name" ? a.fields.name.localeCompare(b.fields.name) : 0),
     );
-  const closed = (r: Row) =>
-    [...terminals, ...(state.vocab.terminal || [])].includes(r.fields.status);
+  const terminal = closedStatuses(state.vocab);
+  const closed = (r: Row) => terminal.has(r.fields.status);
   const active = (r: Row) =>
     !closed(r) &&
     !["Interested", "Planning to apply"].includes(r.fields.status);
@@ -148,10 +151,13 @@ export function view(state: State, p: Fields, now = london()) {
       ...Object.values(r.fields),
       ...r.links.map((id) => byId.get(id)?.fields.name),
     ].some((v) => norm(v).includes(q));
+  const dates = p.year || p.from || p.to;
   const dated = (f: Fields) =>
-    (!p.year || f.date?.startsWith(p.year)) &&
-    (!p.from || f.date >= p.from) &&
-    (!p.to || f.date <= p.to);
+    !dates ||
+    (!!f.date &&
+      (!p.year || f.date.startsWith(p.year)) &&
+      (!p.from || f.date >= p.from) &&
+      (!p.to || f.date <= p.to));
   const counts = [
     apps.length,
     apps.filter(active).length,
@@ -165,7 +171,6 @@ export function view(state: State, p: Fields, now = london()) {
     apps.filter(closed).length,
   ];
   const visible: Row[] = [];
-  const dates = p.year || p.from || p.to;
   for (const c of companies) {
     if (
       (p.company && p.company !== c.fields.name) ||
@@ -173,6 +178,7 @@ export function view(state: State, p: Fields, now = london()) {
     )
       continue;
     const group: Row[] = [];
+    const companyMatch = search(c);
     for (const a of get(c.id).filter(shown)) {
       const f = a.fields;
       if (
@@ -202,7 +208,7 @@ export function view(state: State, p: Fields, now = london()) {
           Number(f.salaryMax || f.salaryMin) < Number(p.salary))
       )
         continue;
-      const parentMatch = search(c) || search(a);
+      const parentMatch = companyMatch || search(a);
       const statusMatch =
         !p.status || [f.status, c.fields.status].includes(p.status);
       const stageMatch = (s: Row) =>
@@ -238,7 +244,7 @@ export function view(state: State, p: Fields, now = london()) {
     if (
       group.length ||
       (quick === "All" &&
-        search(c) &&
+        companyMatch &&
         (!p.status || c.fields.status === p.status) &&
         ![
           "year",
@@ -259,5 +265,5 @@ export function view(state: State, p: Fields, now = london()) {
     )
       visible.push(c, ...group);
   }
-  return { visible, active, counts, get, byId };
+  return { visible, active, shown, counts, get, byId };
 }

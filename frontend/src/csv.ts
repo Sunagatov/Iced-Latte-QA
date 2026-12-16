@@ -8,6 +8,7 @@ import {
   type Change,
   type Row,
 } from "./model.ts";
+import { companyIndex } from "./relationships.ts";
 import { appStatuses } from "./words.ts";
 export function parse(text: string) {
   const rows: string[][] = [];
@@ -55,6 +56,7 @@ export function parse(text: string) {
 export type Candidate = {
   line: number;
   company: string;
+  alias?: string;
   fields: Fields;
   duplicate: boolean;
   match?: Row;
@@ -70,6 +72,8 @@ function validateRow(
   const date = new Date(f.date + "T00:00:00Z");
 
   if (!widthOK) return "Column count";
+  if (Object.values(f).some((value) => value.length > 100000))
+    return "Field exceeds 100,000 characters";
   if (!company || !f.name || company.length > 250 || f.name.length > 250)
     return "Check company and position";
   if (
@@ -100,6 +104,8 @@ export function preview(text: string, state: State) {
   )
     throw new Error("Check CSV headers");
   const { get } = tree(state.rows),
+    companies = companyIndex(get("company")),
+    claimed = new Set<string>(),
     rows: Candidate[] = [],
     seen = new Map<string, Fields[]>();
   let excluded = 0;
@@ -109,7 +115,9 @@ export function preview(text: string, state: State) {
       excluded++;
       continue;
     }
-    const company = val("company"),
+    const source = val("company"),
+      target = companies.get(norm(source)),
+      company = target?.fields.name || source,
       key = norm(company),
       f = {
         name: val("position"),
@@ -124,8 +132,10 @@ export function preview(text: string, state: State) {
         gmailThread: val("gmail thread"),
         notes: cells[keys.indexOf("notes")] || "",
       };
-    const error = validateRow(company, f, state, cells.length === keys.length);
-    const target = get("company").find((c) => norm(c.fields.name) === key);
+    const error =
+      target === null
+        ? "Ambiguous company. Use its current name."
+        : validateRow(company, f, state, cells.length === keys.length);
     const equal = (a: Fields) =>
       a.jobId && f.jobId
         ? norm(a.jobId) === norm(f.jobId)
@@ -134,12 +144,18 @@ export function preview(text: string, state: State) {
     const prior = seen.get(key) || [],
       repeated = prior.some(equal);
     const duplicate = matches.length > 0 || repeated;
+    const match =
+      !error && !repeated && matches.length === 1 && !claimed.has(matches[0].id)
+        ? matches[0]
+        : undefined;
+    if (match) claimed.add(match.id);
     rows.push({
       line: rows.length + excluded + 2,
       company,
+      alias: norm(source) !== key ? source : undefined,
       fields: f,
       duplicate,
-      match: matches.length === 1 && !repeated ? matches[0] : undefined,
+      match,
       action: duplicate || error ? "skip" : "create",
       error,
     });
@@ -158,7 +174,8 @@ export function changes(rows: Candidate[], state: State) {
   );
   const commands: Change[] = [];
   for (const r of rows) {
-    if (r.error || r.action === "skip") continue;
+    if (r.error || r.action === "skip" || (r.action === "merge" && !r.match))
+      continue;
     const key = norm(r.company);
     if (!parents.has(key)) {
       const id = crypto.randomUUID(),

@@ -47,7 +47,7 @@ class Api {
       throw new ResponseStatusException(HttpStatus.CONFLICT);
     } catch (EmptyResultDataAccessException | NoSuchElementException e) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-    } catch (IllegalArgumentException | DataIntegrityViolationException | NullPointerException e) {
+    } catch (IllegalArgumentException | DataIntegrityViolationException e) {
       throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT);
     }
   }

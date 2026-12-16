@@ -1,4 +1,4 @@
-import type { Change, State } from "./model.ts";
+import type { Change, Fields, State } from "./model.ts";
 type Session = {
   csrf: string;
   authenticated: boolean;
@@ -52,7 +52,7 @@ export async function logout() {
 export async function read(): Promise<State> {
   return (await request("/api/board")).json();
 }
-export function save(revision: number, commands: Change[]) {
+function save(revision: number, commands: Change[]) {
   const body = JSON.stringify({
     request: crypto.randomUUID(),
     revision,
@@ -64,17 +64,18 @@ export function save(revision: number, commands: Change[]) {
 // Serialise commits, retry lost acknowledgements with the original request ID,
 // and stop later writes at the failed revision until the user resolves it.
 export class Writer {
-  queue: {
+  private queue: {
     commands: Change[];
-    done: (ok: boolean) => void;
+    done?: (ok: boolean) => void;
     after?: () => void;
     submit?: () => Promise<State>;
   }[] = [];
-  running = false;
+  private running = false;
+  private timer?: ReturnType<typeof setTimeout>;
   blocked = false;
-  revision: number;
-  update: (s: State) => void;
-  fail: (s: number) => void;
+  private revision: number;
+  private readonly update: (s: State) => void;
+  private readonly fail: (s: number) => void;
   constructor(
     revision: number,
     update: (s: State) => void,
@@ -84,12 +85,30 @@ export class Writer {
     this.update = update;
     this.fail = fail;
   }
+  get pending() {
+    return this.queue.length > 0;
+  }
+  // Preferences are complete snapshots. Replace only an unsent one at the
+  // tail so edits keep their order and a retry always reuses its original body.
+  preferences(fields: Fields) {
+    const tail = this.queue.at(-1);
+    if (tail && !tail.submit && tail.commands[0]?.action === "prefs")
+      tail.commands[0].fields = fields;
+    else this.queue.push({ commands: [{ action: "prefs", fields }] });
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.drain(), 200);
+  }
+  retry() {
+    this.blocked = false;
+    void this.drain();
+  }
   send = (commands: Change[], after?: () => void) =>
     new Promise<boolean>((done) => {
       this.queue.push({ commands, after, done });
       void this.drain();
     });
-  async drain() {
+  private async drain() {
+    clearTimeout(this.timer);
     if (this.blocked || this.running) return;
     this.running = true;
     while (this.queue.length) {
@@ -102,7 +121,7 @@ export class Writer {
         const status = e instanceof RequestError ? e.status : 500;
         if (status === 422 || status === 400) {
           this.queue.shift();
-          item.done(false);
+          item.done?.(false);
         } else this.blocked = true;
         this.fail(status);
         if (this.blocked) break;
@@ -111,7 +130,7 @@ export class Writer {
       this.revision = fresh.revision;
       this.update(fresh);
       this.queue.shift();
-      item.done(true);
+      item.done?.(true);
       item.after?.();
     }
     this.running = false;

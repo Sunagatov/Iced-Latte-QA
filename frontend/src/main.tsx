@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect, useRef } from "react";
 import "./style.css";
@@ -153,6 +154,25 @@ function SignIn({
     </main>
   );
 }
+function saveError(status: number) {
+  switch (status) {
+    case 409:
+      return "Another session changed the board. Copy your edit before reloading.";
+    case 401:
+    case 403:
+      return "Session expired. Sign in again.";
+    case 429:
+      return "Too many attempts. Please wait before trying again.";
+    case 400:
+    case 422:
+      return "Invalid or duplicate record. Check your changes.";
+    case 425:
+      return "Wait for saving to finish.";
+    default:
+      return "Save failed. Your changes are still here.";
+  }
+}
+
 function Workspace({ initial, owner }: { initial: State; owner: boolean }) {
   const [state, setState] = useState(initial),
     [prefs, setPrefs] = useState(initial.prefs),
@@ -185,7 +205,7 @@ function Workspace({ initial, owner }: { initial: State; owner: boolean }) {
   function change(f: Fields) {
     p.current = { ...p.current, ...f };
     setPrefs(p.current);
-    void writer.send([{ action: "prefs", fields: p.current }]);
+    writer.preferences(p.current);
   }
   useEffect(() => {
     const reset = () => {
@@ -199,7 +219,7 @@ function Workspace({ initial, owner }: { initial: State; owner: boolean }) {
       }
     };
     const unload = (e: BeforeUnloadEvent) => {
-      if (writer.queue.length) {
+      if (writer.pending) {
         e.preventDefault();
       }
     };
@@ -323,13 +343,13 @@ function Workspace({ initial, owner }: { initial: State; owner: boolean }) {
                 exchange={setExchange}
                 commit={commit}
                 signout={async () => {
-                  if (!writer.queue.length)
+                  if (!writer.pending)
                     try {
                       await logout();
                     } catch {
                       setError(401);
                     }
-                  else setError(425);
+                  else if (!writer.blocked) setError(425);
                 }}
               />
             ) : (
@@ -408,38 +428,31 @@ function Workspace({ initial, owner }: { initial: State; owner: boolean }) {
           </div>
         </dialog>
       )}
-      {!!error && (
-        <div className="failure" role="alert">
-          {t(
-            error === 409
-              ? "Another session changed the board. Copy your edit before reloading."
-              : error === 401 || error === 403
-                ? "Session expired. Sign in again."
-                : error === 422
-                  ? "Invalid or duplicate record. Check your changes."
-                  : error === 425
-                    ? "Wait for saving to finish."
-                    : "Save failed. Your changes are still here.",
-          )}
-          {writer.blocked ? (
-            <>
-              {error >= 500 && (
-                <Button
-                  label="Retry"
-                  click={() => {
-                    setError(0);
-                    writer.blocked = false;
-                    void writer.drain();
-                  }}
-                />
-              )}
-              <Button label="Reload" click={() => location.reload()} />
-            </>
-          ) : (
-            <Button label="Close" click={() => setError(0)} />
-          )}
-        </div>
-      )}
+      {!!error &&
+        createPortal(
+          <div className="failure" role="alert">
+            {t(saveError(error))}
+            {writer.blocked ? (
+              <>
+                {(error >= 500 || error === 429 || error === 408) && (
+                  <Button
+                    label="Retry"
+                    click={() => {
+                      setError(0);
+                      writer.retry();
+                    }}
+                  />
+                )}
+                <Button label="Reload" click={() => location.reload()} />
+              </>
+            ) : (
+              <Button label="Close" click={() => setError(0)} />
+            )}
+          </div>,
+          // A modal dialog makes every control outside it inert, including Retry.
+          document.querySelector("dialog[open][aria-busy=true]") ??
+            document.body,
+        )}
     </I18n.Provider>
   );
 }

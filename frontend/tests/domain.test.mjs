@@ -220,3 +220,69 @@ test("directory links unique employer aliases and deduplicates stage contacts", 
   assert.equal(data.catalogue.length, 3);
   assert.ok(data.closed.has("Archived"));
 });
+
+test("end date alone excludes missing and cleared dates, including stages", () => {
+  const data = structuredClone(state);
+  data.rows[4].fields.date = "";
+  data.rows[2].fields.date = "";
+  const until = { to: "2025-12-31" };
+  assert.deepEqual(
+    view(data, until).visible.map((r) => r.id),
+    ["c", "a", "s"],
+  );
+  assert.deepEqual(view(data, { ...until, stage: "Interview" }).visible, []);
+  assert.deepEqual(view(data, { to: "2025-12-30" }).visible, []);
+});
+
+test("CSV uses the same unambiguous employer names as Contacts", () => {
+  const data = structuredClone(state);
+  data.rows[0].fields.aliases = "Former; Both | Other";
+  data.rows.push({
+    id: "other",
+    kind: "company",
+    fields: { name: "Other", aliases: "Both" },
+    links: [],
+  });
+  const { rows } = preview(
+    "Company,Position,Job ID\nformer,QA,12\nABC,QA,12\nFORMER,Designer,25\nBoth,Role,\nOther,Role,",
+    data,
+  );
+  assert.equal(rows[0].match.id, "a");
+  assert.equal(rows[1].match, undefined);
+  assert.equal(rows[1].action, "skip");
+  assert.ok(rows[3].error);
+  rows[0].action = "merge";
+  assert.deepEqual(
+    changes(rows, data).map((c) => [c.action, c.parent]),
+    [
+      ["merge", "c"],
+      ["create", "c"],
+      ["create", "other"],
+    ],
+  );
+});
+
+test("preview flags invalid fields before a batch is sent", () => {
+  const { rows } = preview(
+    "Company,Position,Notes\nA,Role," + "n".repeat(100001) + "\nA,Other,Valid",
+    state,
+  );
+  assert.ok(rows[0].error);
+  assert.equal(changes(rows, state).length, 2);
+  assert.equal(
+    isGmailThread("https://mail.google.com/mail/u/../#all/1234567890"),
+    false,
+  );
+});
+
+test("two CSV records cannot merge into a single role with a blank job ID", () => {
+  const data = structuredClone(state);
+  delete data.rows[1].fields.jobId;
+  const { rows } = preview(
+    "Company,Position,Job ID\nABC,QA,45\nABC,QA,46",
+    data,
+  );
+  assert.equal(rows[0].match.id, "a");
+  assert.equal(rows[1].action, "skip");
+  assert.equal(rows[1].match, undefined);
+});

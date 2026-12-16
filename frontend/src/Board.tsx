@@ -156,7 +156,7 @@ export function Board({
     const id = setInterval(() => setNow(london()), 60000);
     return () => clearInterval(id);
   }, []);
-  const { get, byId, visible, active, counts } = view(state, p, now);
+  const { get, byId, visible, active, shown, counts } = view(state, p, now);
   const open = new Set((p.expanded || "").split(",").filter(Boolean));
   const toggle = (id: string) => {
     if (open.has(id)) open.delete(id);
@@ -194,7 +194,7 @@ export function Board({
   ];
   function filter(key: string, value: string) {
     const next = { ...p, [key]: value };
-    const expanded = view(state, next)
+    const expanded = view(state, next, now)
       .visible.filter((r) => r.kind !== "stage")
       .map((r) => r.id)
       .join(",");
@@ -318,7 +318,7 @@ export function Board({
       isCompany = kind === "company",
       stage = kind === "stage",
       expanded = open.has(id);
-    const children = get(id),
+    const children = get(id).filter(shown),
       ongoing = children.filter(active).length,
       done = children.filter((s) => s.fields.status === "Completed").length;
     const date = f.date ? dateFormat.format(new Date(f.date)) : "—";
@@ -520,6 +520,10 @@ export function Board({
           <button
             type="button"
             key={l}
+            aria-pressed={(p.quick || "All") === l}
+            title={t(
+              l === "Upcoming interviews" ? "Upcoming stages" : "Applications",
+            )}
             className={"tab " + ((p.quick || "All") === l ? "active" : "")}
             onClick={() => filter("quick", l)}
           >

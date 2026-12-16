@@ -1,6 +1,26 @@
-import { norm, terminals, tree, type Row, type State } from "./model.ts";
+import { norm, closedStatuses, tree, type Row, type State } from "./model.ts";
 
 export type Section = "contacts" | "catalogue";
+// Exact names win. A null entry marks an alias shared by several employers.
+export function companyIndex(companies: Row[]) {
+  const index = new Map<string, Row | null>();
+  for (const company of companies) {
+    for (const alias of (company.fields.aliases || "")
+      .split(/[;\n|]/)
+      .map(norm)
+      .filter(Boolean)) {
+      const prior = index.get(alias);
+      index.set(
+        alias,
+        prior === undefined || prior === company ? company : null,
+      );
+    }
+  }
+  for (const company of companies)
+    index.set(norm(company.fields.name), company);
+  return index;
+}
+
 export function directory(state: State) {
   const { get, byId } = tree(state.rows);
   const companies = get("company"),
@@ -19,28 +39,14 @@ export function directory(state: State) {
       links: [],
     })),
   ];
-  const names = new Map<string, Row>();
-  const aliases = new Map<string, Row | null>();
-  for (const company of companies) {
-    names.set(norm(company.fields.name), company);
-    for (const alias of (company.fields.aliases || "")
-      .split(/[;\n|]/)
-      .map(norm)
-      .filter(Boolean)) {
-      const previous = aliases.get(alias);
-      aliases.set(
-        alias,
-        previous === undefined || previous === company ? company : null,
-      );
-    }
-  }
+  const names = companyIndex(companies);
   const employers = new Map<string, Row>();
   const people = new Map<string, Set<Row>>();
   const jobs = new Map<string, Row[]>();
   for (const company of companies) people.set(company.id, new Set());
   for (const person of contacts) {
     const name = norm(person.fields.company);
-    const employer = names.get(name) || aliases.get(name);
+    const employer = names.get(name);
     if (employer) {
       employers.set(person.id, employer);
       people.get(employer.id)!.add(person);
@@ -64,7 +70,7 @@ export function directory(state: State) {
       }
     }
   }
-  const closed = new Set([...terminals, ...(state.vocab.terminal || [])]);
+  const closed = closedStatuses(state.vocab);
   return {
     contacts,
     catalogue,

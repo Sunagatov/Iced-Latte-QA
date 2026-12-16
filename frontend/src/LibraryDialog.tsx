@@ -26,6 +26,7 @@ export function LibraryDialog({
   return (
     <dialog
       ref={ref}
+      aria-busy={busy}
       aria-labelledby="library-title"
       onCancel={(e) => {
         e.preventDefault();

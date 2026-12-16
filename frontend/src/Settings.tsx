@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import {
   norm,
-  terminals,
+  closedStatuses,
   unique,
   type State,
   type Fields,
@@ -73,7 +73,7 @@ function Options({
     [busy, setBusy] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const options = unique([...group.defaults, ...(vocab[group.key] || [])]);
-  const closed = new Set([...terminals, ...(vocab.terminal || [])]);
+  const closed = closedStatuses(vocab);
   return (
     <LibraryDialog title={group.label} close={close} busy={busy}>
       <div className="options" ref={list}>

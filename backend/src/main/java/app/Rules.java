@@ -104,11 +104,12 @@ final class Rules {
               "Invalid Gmail thread");
         }
         check(
-            uri.getHost() != null
+            uri.isAbsolute()
+                && uri.getHost() != null
                 && uri.getUserInfo() == null
                 && Set.of("https", "http").contains(normal(uri.getScheme())),
             "Invalid link");
-      } catch (RuntimeException e) {
+      } catch (IllegalArgumentException e) {
         throw new IllegalArgumentException("Use a valid HTTP or HTTPS link");
       }
     }
@@ -169,7 +170,13 @@ final class Rules {
         optional(
             f,
             "interviewFormat",
-            Set.of("Video call", "Phone call", "On-site", "Online assessment", "Take-home assignment", "Other"));
+            Set.of(
+                "Video call",
+                "Phone call",
+                "On-site",
+                "Online assessment",
+                "Take-home assignment",
+                "Other"));
         optional(
             f,
             "result",

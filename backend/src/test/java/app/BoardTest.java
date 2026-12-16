@@ -317,4 +317,123 @@ class BoardTest {
             .filter(e -> "Pending".equals(e.fields().get("result")))
             .count());
   }
+
+  @Test
+  void reviewDecisionsAreAtomicAndReplaySafe() {
+    UUID other = randomUUID();
+    var before =
+        apply(
+            a,
+            company(),
+            cmd(
+                "create",
+                other,
+                "company",
+                null,
+                Map.of("name", "Second " + other, "status", "Watching")));
+    var approve = cmd("approve", co, null, null, null);
+    var reject = cmd("reject", other, null, null, null);
+    for (var invalid : List.of(approve, cmd("reject", co, null, null, null), role(app))) {
+      assertThrows(IllegalArgumentException.class, () -> apply(a, approve, invalid));
+      assertEquals(before, board.read(a));
+    }
+    var change = new Change(randomUUID(), before.revision(), List.of(approve, reject));
+    var after = board.write(a, change);
+    assertEquals(before.revision() + 1, after.revision());
+    assertEquals(
+        List.of("approved", "rejected"), after.rows().stream().map(Entry::review).toList());
+    assertEquals(before.catalogue().size() + 1, after.catalogue().size());
+    assertEquals(after, board.write(a, change));
+    assertThrows(IllegalArgumentException.class, () -> apply(a, approve, reject));
+    assertEquals(after, board.read(a));
+  }
+
+  @Test
+  void malformedChangesLeaveNoReceiptOrRevisionBehind() {
+    var invalid = new HashMap<String, String>();
+    invalid.put("query", null);
+    var before = board.read(a);
+    var request = randomUUID();
+    for (var bad :
+        Arrays.asList(
+            null,
+            cmd(null, co, null, null, null),
+            cmd("prefs", null, null, null, invalid),
+            cmd("vocab", null, null, null, Map.of()),
+            cmd("create", co, null, null, Map.of()),
+            cmd("create", co, "company", null, null))) {
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> board.write(a, new Change(request, 0, Collections.singletonList(bad))));
+      assertEquals(before, board.read(a));
+    }
+    var prefs = Map.of("query", "latest");
+    var change = new Change(request, 0, List.of(cmd("prefs", null, null, null, prefs)));
+    assertEquals(prefs, board.write(a, change).prefs());
+    assertEquals(1, board.write(a, change).revision());
+  }
+
+  @Test
+  void oneImportCannotOverwriteTheSameApplicationTwice() {
+    var before = apply(a, company(), role(app));
+    var merge = cmd("merge", app, null, co, Map.of("name", "Developer", "notes", "Updated"));
+    assertThrows(IllegalArgumentException.class, () -> apply(a, merge, merge));
+    assertEquals(before, board.read(a));
+  }
+
+  @Test
+  void concurrentFirstReadsSeeTheSameEmptyWorkspace() throws Exception {
+    UUID fresh = randomUUID();
+    try (var executor = Executors.newFixedThreadPool(2)) {
+      var start = new CyclicBarrier(2);
+      Callable<State> read =
+          () -> {
+            start.await(5, TimeUnit.SECONDS);
+            return board.read(fresh);
+          };
+      var first = executor.submit(read);
+      var second = executor.submit(read);
+      assertEquals(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS));
+    }
+  }
+
+  @Test
+  void reviewReusesAnExistingNameAndKeepsPrivateFieldsEditable() {
+    apply(a, company());
+    var name = company().fields().get("name");
+    var id = randomUUID();
+    db.update("insert into catalogue(id,name) values(?,?)", id, name.toUpperCase(Locale.ROOT));
+    var result = apply(a, cmd("approve", co, null, null, null));
+    assertEquals(id, result.rows().getFirst().catalog());
+    var updated = apply(a, cmd("edit", co, null, null, Map.of("industry", "Travel")));
+    assertEquals("Travel", updated.rows().getFirst().fields().get("industry"));
+    assertEquals("confidential", updated.rows().getFirst().fields().get("notes"));
+    assertTrue(
+        updated.catalogue().stream()
+            .filter(c -> c.id().equals(id))
+            .findFirst()
+            .orElseThrow()
+            .details()
+            .isEmpty());
+  }
+
+  @Test
+  void replacingContactLinksIsScopedAndRejectsDuplicateIds() {
+    var p1 = randomUUID();
+    var p2 = randomUUID();
+    apply(
+        a,
+        company(),
+        role(app),
+        cmd("create", p1, "contact", null, Map.of("name", "One")),
+        cmd("create", p2, "contact", null, Map.of("name", "Two")));
+    java.util.function.Function<List<UUID>, Command> link =
+        ids -> new Command("edit", app, null, null, Map.of(), ids, null, null, null, null);
+    var before = apply(a, link.apply(List.of(p1, p2)));
+    assertEquals(Set.of(p1, p2), Set.copyOf(before.rows().get(1).links()));
+    assertThrows(IllegalArgumentException.class, () -> apply(a, link.apply(List.of(p2, p2))));
+    assertEquals(before, board.read(a));
+    assertEquals(List.of(p2), apply(a, link.apply(List.of(p2))).rows().get(1).links());
+    assertTrue(apply(a, link.apply(List.of())).rows().get(1).links().isEmpty());
+  }
 }

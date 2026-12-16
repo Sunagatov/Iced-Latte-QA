@@ -403,6 +403,9 @@ export const ru: Record<string, string> = {
   "Check company and position": "Проверьте компанию и должность",
   "Invalid status": "Неверный статус",
   "Invalid priority": "Неверный приоритет",
+  "Ambiguous company. Use its current name.":
+    "Название неоднозначно. Укажите текущее название компании.",
+  "Field exceeds 100,000 characters": "В поле больше 100 000 символов",
   "Invalid date": "Неверная дата",
   Valid: "Допустимо",
   Duplicates: "Повторы",
@@ -469,8 +472,8 @@ export const ru: Record<string, string> = {
   "Save decisions": "Сохранить",
   "Sign out of Intervia?": "Выйти из Intervia?",
   "No companies yet": "Компаний пока нет",
-  "Some decisions could not be saved. Check the pending names.":
-    "Не удалось сохранить часть решений. Проверьте оставшиеся названия.",
+  "No decisions were saved. Check the pending names.":
+    "Решения не сохранены. Проверьте названия компаний.",
 };
 export const tone = (s: string) =>
   ["Active", "In progress", "Applied", "Scheduled", "Rescheduled"].includes(s)

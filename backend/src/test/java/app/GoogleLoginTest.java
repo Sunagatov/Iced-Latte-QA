@@ -193,7 +193,16 @@ class GoogleLoginTest {
     try (var owner = new Browser()) {
       owner.login("owner-id", "owner@example.test", "");
       assertTrue(owner.get("/api/session").get("owner").asBoolean());
-      assertTrue(owner.get("/api/board").has("rows"));
+      var board = owner.get("/api/board");
+      assertTrue(board.has("rows"));
+      owner.post(
+          "/api/board",
+          """
+          {"request":"%s","revision":%d,"commands":[null]}
+          """
+              .formatted(UUID.randomUUID(), board.get("revision").asLong()),
+          422);
+      assertEquals(board, owner.get("/api/board"));
       owner.request("/api/board", "{}", "wrong", 403);
       owner.post("/logout", "", 204);
       owner.request("/api/board", null, null, 401);
